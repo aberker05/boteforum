@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getAllTechNews } from '@/lib/techNews';
 import { getCachedHomeThreads, getHomeSidebarData } from '@/lib/homeCache';
 import { matchesSearch, normalizeSearchText } from '@/lib/utils';
+import { hasEmbeddedVideoInMarkdown } from '@/lib/videoUtils';
 
 export async function GET(request: Request) {
   try {
@@ -48,23 +49,37 @@ export async function GET(request: Request) {
       .sort((a, b) => b[1] - a[1])
       .map(([tag, count]) => ({ tag, count }));
 
-    const formattedThreads = threads.map((t) => ({
-      id: t.id,
-      title: t.title,
-      slug: t.slug,
-      excerpt: t.content
-        .replace(/```[\s\S]*?```/g, '')
-        .replace(/[#>*_`~-]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 140),
-      tags: t.tags,
-      isSolved: t.isSolved,
-      views: t.views,
-      commentCount: t.commentCount,
-      author: t.author,
-      category: t.category,
-    }));
+    const formattedThreads = threads.map((t) => {
+      const hasVideo = hasEmbeddedVideoInMarkdown(t.content);
+      const hasCode =
+        t.content.includes('```') || t.content.includes('[Kod Bloğu]');
+      const hasImage =
+        t.content.includes('![') || t.content.includes('[Görsel]');
+
+      return {
+        id: t.id,
+        title: t.title,
+        slug: t.slug,
+        excerpt: t.content
+          .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
+          .replace(/\[🎬\s*Video:[^\]]*\]\([^)]+\)/g, '[Video]')
+          .replace(/```[\s\S]*?```/g, '[Kod]')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/[#>*_`~-]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 140),
+        tags: t.tags,
+        isSolved: t.isSolved,
+        hasVideo,
+        hasCode,
+        hasImage,
+        views: t.views,
+        commentCount: t.commentCount,
+        author: t.author,
+        category: t.category,
+      };
+    });
 
     const formattedNews = techNews.map((n) => ({
       id: n.id,
@@ -73,6 +88,9 @@ export async function GET(request: Request) {
       category: n.category,
       badgeColor: n.badgeColor,
       readTime: n.readTime,
+      hasVideo:
+        Boolean(n.videoUrl && n.videoUrl !== 'none') ||
+        hasEmbeddedVideoInMarkdown(n.content),
     }));
 
     if (!q) {

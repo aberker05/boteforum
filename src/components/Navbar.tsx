@@ -51,6 +51,9 @@ interface SearchIndexData {
     excerpt: string;
     tags: string;
     isSolved: boolean;
+    hasVideo?: boolean;
+    hasCode?: boolean;
+    hasImage?: boolean;
     views: number;
     commentCount: number;
     author: {
@@ -89,6 +92,7 @@ interface SearchIndexData {
     category: string;
     badgeColor: string;
     readTime: string;
+    hasVideo?: boolean;
   }[];
 }
 
@@ -97,9 +101,13 @@ interface SuggestionItem {
   type: 'thread' | 'category' | 'tag' | 'news' | 'user';
   title: string;
   subtitle?: string;
+  excerpt?: string;
   badge?: string;
   badgeColor?: string;
   isSolved?: boolean;
+  hasVideo?: boolean;
+  hasCode?: boolean;
+  hasImage?: boolean;
   href: string;
   fillText: string;
   filterAction?: { q?: string; kategori?: string; etiket?: string };
@@ -551,9 +559,13 @@ export function Navbar({
         type: 'thread' as const,
         title: t.title,
         subtitle: `${t.category.name} • @${t.author.username} • ${t.commentCount} yanıt`,
+        excerpt: t.excerpt,
         badge: t.category.name,
         badgeColor: t.category.color,
         isSolved: t.isSolved,
+        hasVideo: t.hasVideo,
+        hasCode: t.hasCode,
+        hasImage: t.hasImage,
         href: `/konu/${t.slug}`,
         fillText: t.title,
       })),
@@ -584,6 +596,7 @@ export function Navbar({
         subtitle: `${n.category} • ${n.readTime}`,
         badge: n.category,
         badgeColor: n.badgeColor,
+        hasVideo: n.hasVideo,
         href: `/haberler/${n.slug}`,
         fillText: n.title,
       })),
@@ -853,17 +866,37 @@ export function Navbar({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs sm:text-sm font-semibold text-[#E6EDF3] truncate">
                           {item.title}
                         </span>
                         {item.isSolved && (
                           <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
                         )}
+                        {item.hasVideo && (
+                          <span className="px-1.5 py-0.2 rounded-sm font-mono text-[9px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/35 shrink-0">
+                            ▶ VİDEO
+                          </span>
+                        )}
+                        {item.hasCode && (
+                          <span className="px-1.5 py-0.2 rounded-sm font-mono text-[9px] font-bold bg-[#0D0F12] text-[#3B82F6] border border-[#232730] shrink-0">
+                            &lt;/&gt; KOD
+                          </span>
+                        )}
+                        {item.hasImage && (
+                          <span className="px-1.5 py-0.2 rounded-sm font-mono text-[9px] font-bold bg-[#0D0F12] text-[#F59E0B] border border-[#232730] shrink-0">
+                            IMG
+                          </span>
+                        )}
                       </div>
                       {item.subtitle && (
                         <p className="text-[11px] font-mono text-[#8B949E] truncate">
                           {item.subtitle}
+                        </p>
+                      )}
+                      {item.excerpt && (
+                        <p className="text-[11px] text-[#8B949E]/80 truncate mt-0.5">
+                          {item.excerpt}
                         </p>
                       )}
                     </div>

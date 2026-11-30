@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/components/ThemeProvider';
 import { Navbar } from '@/components/Navbar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { NavigationProgress } from '@/components/NavigationProgress';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { getCurrentUser } from '@/lib/auth';
 import { getSiteSettings, getFooterCategories } from '@/lib/siteSettings';
 
@@ -235,6 +236,7 @@ export default async function RootLayout({
               </div>
             </div>
           </footer>
+          <ScrollToTopButton />
         </ThemeProvider>
       </body>
     </html>
