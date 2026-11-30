@@ -18,12 +18,15 @@ export async function middleware(request: NextRequest) {
   }
 
   const token = request.cookies.get(COOKIE_NAME)?.value;
+  const targetAfterLogin = `${pathname}${request.nextUrl.search}`;
 
   if (!token) {
     if (isAdminApi) {
       return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 401 });
     }
-    return NextResponse.redirect(new URL('/giris', request.url));
+    const loginUrl = new URL('/giris', request.url);
+    loginUrl.searchParams.set('sonraki', targetAfterLogin);
+    return NextResponse.redirect(loginUrl);
   }
 
   try {
@@ -44,7 +47,9 @@ export async function middleware(request: NextRequest) {
     if (isAdminApi) {
       return NextResponse.json({ error: 'Geçersiz oturum.' }, { status: 401 });
     }
-    return NextResponse.redirect(new URL('/giris', request.url));
+    const loginUrl = new URL('/giris', request.url);
+    loginUrl.searchParams.set('sonraki', targetAfterLogin);
+    return NextResponse.redirect(loginUrl);
   }
 }
 

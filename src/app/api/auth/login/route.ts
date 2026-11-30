@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { signToken, COOKIE_NAME } from '@/lib/auth';
+import { signToken, getPasswordVersion, COOKIE_NAME } from '@/lib/auth';
 import {
   checkLoginRateLimit,
   recordFailedLogin,
@@ -104,6 +104,7 @@ export async function POST(request: Request) {
       userId: user.id,
       username: user.username,
       role: user.role,
+      pwdVer: getPasswordVersion(user.password),
     });
 
     const response = NextResponse.json({

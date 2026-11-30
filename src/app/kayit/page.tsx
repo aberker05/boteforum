@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   UserPlus,
@@ -15,6 +15,22 @@ import {
 } from 'lucide-react';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 
+function getSafeNextPath(raw: string | null): string {
+  if (!raw) return '/';
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.startsWith('/giris') ||
+    trimmed.startsWith('/kayit') ||
+    trimmed.startsWith('/api/')
+  ) {
+    return '/';
+  }
+  return trimmed;
+}
+
 export default function RegisterPage() {
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -27,6 +43,28 @@ export default function RegisterPage() {
   const [showDataInfo, setShowDataInfo] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState('/');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const resolvedNext = getSafeNextPath(
+        params.get('sonraki') || params.get('redirect')
+      );
+      setNextPath(resolvedNext);
+
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.user) {
+            window.location.replace(resolvedNext);
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
+    }
+  }, []);
 
   const handleUsernameChange = (val: string) => {
     const normalized = val.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
@@ -97,7 +135,7 @@ export default function RegisterPage() {
         } catch {
           // ignore
         }
-        window.location.href = '/';
+        window.location.href = nextPath;
       }
     } catch {
       setError('Sunucu ile bağlantı kurulamadı.');
@@ -335,12 +373,16 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <GoogleSignInButton label="Google ile Hızlı Kayıt Ol" />
+          <GoogleSignInButton label="Google ile Hızlı Kayıt Ol" nextPath={nextPath} />
 
           <p className="mt-5 text-center text-xs text-[#8B949E]">
             Zaten bir hesabınız var mı?{' '}
             <Link
-              href="/giris"
+              href={
+                nextPath !== '/'
+                  ? `/giris?sonraki=${encodeURIComponent(nextPath)}`
+                  : '/giris'
+              }
               className="font-mono font-semibold text-[#10B981] hover:underline"
             >
               Oturum Açın

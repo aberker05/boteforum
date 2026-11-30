@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getCurrentUser, signToken, COOKIE_NAME } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import {
+  getCurrentUser,
+  signToken,
+  getPasswordVersion,
+  COOKIE_NAME,
+} from '@/lib/auth';
 import { verifyRequestOrigin } from '@/lib/security';
 
 export async function GET() {
@@ -21,10 +27,16 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => ({}));
   const rememberMe = Boolean(body?.rememberMe);
 
+  const dbAccount = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { password: true },
+  });
+
   const token = await signToken({
     userId: user.id,
     username: user.username,
     role: user.role,
+    pwdVer: dbAccount ? getPasswordVersion(dbAccount.password) : undefined,
   });
 
   const response = NextResponse.json({

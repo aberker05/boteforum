@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { signToken, COOKIE_NAME } from '@/lib/auth';
+import { signToken, getPasswordVersion, COOKIE_NAME } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
 import {
   checkRateLimit,
@@ -14,6 +14,25 @@ import {
 const AVATAR_COLORS = [
   '#6366f1', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#14b8a6', '#f43f5e'
 ];
+
+const RESERVED_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'yonetici',
+  'moderator',
+  'mod',
+  'root',
+  'system',
+  'sistem',
+  'support',
+  'destek',
+  'boteforum',
+  'novaforum',
+  'official',
+  'resmi',
+  'security',
+  'guvenlik',
+]);
 
 export async function POST(request: Request) {
   try {
@@ -98,6 +117,16 @@ export async function POST(request: Request) {
     const totalUsers = await prisma.user.count();
     const isFirstUser = totalUsers === 0;
 
+    if (!isFirstUser && RESERVED_USERNAMES.has(cleanUsername)) {
+      return NextResponse.json(
+        {
+          error:
+            'Bu kullanıcı adı sistem yönetimi için ayrılmıştır. Lütfen farklı bir kullanıcı adı seçin.',
+        },
+        { status: 400 }
+      );
+    }
+
     const user = await prisma.user.create({
       data: {
         username: cleanUsername,
@@ -114,6 +143,7 @@ export async function POST(request: Request) {
       userId: user.id,
       username: user.username,
       role: user.role,
+      pwdVer: getPasswordVersion(hashedPassword),
     });
 
     const response = NextResponse.json({

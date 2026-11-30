@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
+import {
+  getCurrentUser,
+  invalidateUserCache,
+  signToken,
+  getPasswordVersion,
+  COOKIE_NAME,
+} from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
@@ -154,7 +160,26 @@ export async function PATCH(request: Request) {
 
     invalidateUserCache(user.id);
     invalidateHomeCache();
-    return NextResponse.json({ user: updated });
+
+    const response = NextResponse.json({ user: updated });
+    if (hashedNewPassword) {
+      // Şifre değiştirildiğinde mevcut cihazın oturumunu yeni parola sürümüyle yenile; diğer cihazlardaki eski çerezler geçersiz olur
+      const freshToken = await signToken({
+        userId: updated.id,
+        username: updated.username,
+        role: updated.role,
+        pwdVer: getPasswordVersion(hashedNewPassword),
+      });
+      response.cookies.set(COOKIE_NAME, freshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 30,
+      });
+    }
+
+    return response;
   } catch (error) {
     console.error('Profile update error:', error);
     return NextResponse.json(

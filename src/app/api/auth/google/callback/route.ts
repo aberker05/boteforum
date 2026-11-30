@@ -4,15 +4,19 @@ import {
   signToken,
   COOKIE_NAME,
   OAUTH_STATE_COOKIE,
+  OAUTH_NEXT_COOKIE,
   findOrCreateGoogleUser,
+  getPasswordVersion,
+  resolveAppOrigin,
+  sanitizeNextPath,
 } from '@/lib/auth';
 
 export async function GET(request: Request) {
+  const origin = resolveAppOrigin(request);
   try {
     const url = new URL(request.url);
     const code = url.searchParams.get('code');
     const state = url.searchParams.get('state');
-    const origin = url.origin;
 
     if (!code) {
       return NextResponse.redirect(`${origin}/giris?error=google_iptal`);
@@ -25,10 +29,11 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}/giris?error=google_guvenlik_dogrulamasi_basarisiz`);
     }
 
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
     const redirectUri =
-      process.env.GOOGLE_REDIRECT_URI || `${origin}/api/auth/google/callback`;
+      process.env.GOOGLE_REDIRECT_URI?.trim() ||
+      `${origin}/api/auth/google/callback`;
 
     if (!clientId || !clientSecret) {
       return NextResponse.redirect(`${origin}/giris?error=google_yapilandirma_eksik`);
@@ -79,10 +84,16 @@ export async function GET(request: Request) {
       userId: user.id,
       username: user.username,
       role: user.role,
+      pwdVer: getPasswordVersion(user.password),
     });
 
-    const response = NextResponse.redirect(`${origin}/`);
+    const nextPath = sanitizeNextPath(
+      cookieStore.get(OAUTH_NEXT_COOKIE)?.value
+    );
+
+    const response = NextResponse.redirect(`${origin}${nextPath}`);
     response.cookies.delete(OAUTH_STATE_COOKIE);
+    response.cookies.delete(OAUTH_NEXT_COOKIE);
     response.cookies.set(COOKIE_NAME, jwt, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -94,7 +105,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     console.error('Google OAuth callback error:', error);
-    const origin = new URL(request.url).origin;
     return NextResponse.redirect(`${origin}/giris?error=google_beklenmeyen_hata`);
   }
 }

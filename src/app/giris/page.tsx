@@ -29,6 +29,22 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     'Bu hesap topluluk kuralları ihlali nedeniyle yönetici tarafından askıya alınmıştır.',
 };
 
+function getSafeNextPath(raw: string | null): string {
+  if (!raw) return '/';
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.startsWith('/giris') ||
+    trimmed.startsWith('/kayit') ||
+    trimmed.startsWith('/api/')
+  ) {
+    return '/';
+  }
+  return trimmed;
+}
+
 export default function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -36,6 +52,7 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState('/');
   const [timeGreeting, setTimeGreeting] = useState('TOPLULUĞA HOŞ GELDİNİZ');
 
   useEffect(() => {
@@ -52,10 +69,26 @@ export default function LoginPage() {
       }
 
       const params = new URLSearchParams(window.location.search);
+      const resolvedNext = getSafeNextPath(
+        params.get('sonraki') || params.get('redirect')
+      );
+      setNextPath(resolvedNext);
+
       const errCode = params.get('error');
       if (errCode && OAUTH_ERROR_MESSAGES[errCode]) {
         setError(OAUTH_ERROR_MESSAGES[errCode]);
       }
+
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.user) {
+            window.location.replace(resolvedNext);
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
     }
   }, []);
 
@@ -99,7 +132,7 @@ export default function LoginPage() {
         } catch {
           // ignore
         }
-        window.location.href = '/';
+        window.location.href = nextPath;
       }
     } catch {
       setError('Bağlantı hatası oluştu.');
@@ -229,7 +262,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <GoogleSignInButton label="Google ile Giriş Yap" />
+        <GoogleSignInButton label="Google ile Giriş Yap" nextPath={nextPath} />
 
         <div className="mt-5 p-3 rounded-md bg-[#0D0F12] border border-[#232730] text-[11px] text-[#8B949E] leading-relaxed text-center">
           🔒 Oturumunuz <strong>HttpOnly</strong> güvenli çerezlerle korunur, reklam veya takip çerezi kullanılmaz.{' '}
@@ -244,7 +277,11 @@ export default function LoginPage() {
           <p className="mt-5 text-center text-xs text-[#8B949E]">
             Aramıza ilk kez mi katılıyorsunuz?{' '}
             <Link
-              href="/kayit"
+              href={
+                nextPath !== '/'
+                  ? `/kayit?sonraki=${encodeURIComponent(nextPath)}`
+                  : '/kayit'
+              }
               className="font-mono font-semibold text-[#10B981] hover:underline"
             >
               Ücretsiz Kayıt Olun

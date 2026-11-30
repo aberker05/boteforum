@@ -8,8 +8,9 @@ import {
   CheckCircle2,
   ShieldCheck,
   Send,
-  Copy,
-  Check,
+  Eye,
+  EyeOff,
+  Mail,
 } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
@@ -17,12 +18,11 @@ export default function ForgotPasswordPage() {
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
-  const [generatedCode, setGeneratedCode] = useState('');
-  const [copied, setCopied] = useState(false);
 
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -36,14 +36,16 @@ export default function ForgotPasswordPage() {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email }),
+        body: JSON.stringify({
+          username: username.trim().toLowerCase(),
+          email: email.trim().toLowerCase(),
+        }),
       });
 
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Hesap doğrulanamadı.');
       } else {
-        setGeneratedCode(data.resetCode || '');
         setStep('verify');
       }
     } catch {
@@ -78,8 +80,8 @@ export default function ForgotPasswordPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email,
-          code,
+          email: email.trim().toLowerCase(),
+          code: code.trim(),
           newPassword,
         }),
       });
@@ -97,241 +99,222 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const copyAndFillCode = () => {
-    if (!generatedCode) return;
-    setCode(generatedCode);
-    navigator.clipboard.writeText(generatedCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div className="max-w-md mx-auto py-8">
       <div className="mb-4">
         <Link
           href="/giris"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#8B949E] hover:text-[#10B981] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           Giriş Ekranına Dön
         </Link>
       </div>
 
-      <div className="rounded-md border border-[#232730] bg-[#15181E] p-6 sm:p-7">
-        <div className="text-center mb-5">
+      <div className="rounded-md border border-[#232730] bg-[#15181E] overflow-hidden">
+        <div className="p-6 sm:p-7 pb-5 border-b border-[#232730] bg-gradient-to-b from-[#10B981]/[0.06] to-transparent text-center">
           <div className="w-10 h-10 rounded-md bg-[#0D0F12] border border-[#232730] text-[#10B981] flex items-center justify-center mx-auto mb-3">
             <KeyRound className="w-5 h-5" />
           </div>
-          <h1 className="text-xl font-bold text-[#E6EDF3]">
+          <h1 className="text-xl font-bold text-[#E6EDF3] tracking-tight">
             Şifremi Unuttum
           </h1>
-          <p className="text-xs text-[#8B949E] mt-1">
+          <p className="text-xs text-[#8B949E] mt-1 leading-relaxed">
             {step === 'request' &&
-              'Hesabınızı doğrulayarak yeni şifre belirleme kodu alın'}
+              'Hesabınızı doğrulayarak kayıtlı e-posta adresinize tek kullanımlık sıfırlama kodu gönderin'}
             {step === 'verify' &&
-              '6 haneli doğrulama kodunu ve yeni şifrenizi girin'}
-            {step === 'done' && 'Şifreniz güvenli bir şekilde güncellendi'}
+              'E-postanıza gelen 6 haneli doğrulama kodunu ve yeni şifrenizi girin'}
+            {step === 'done' &&
+              'Şifreniz güvenli bir şekilde güncellendi ve eski oturumlar sonlandırıldı'}
           </p>
-        </div>
 
-        {/* Adım Göstergesi */}
-        <div className="grid grid-cols-2 gap-2 mb-5">
-          <div
-            className={`h-1 rounded-xs transition-colors ${
-              step === 'request' || step === 'verify' || step === 'done'
-                ? 'bg-[#10B981]'
-                : 'bg-[#232730]'
-            }`}
-          />
-          <div
-            className={`h-1 rounded-xs transition-colors ${
-              step === 'verify' || step === 'done'
-                ? 'bg-[#10B981]'
-                : 'bg-[#232730]'
-            }`}
-          />
-        </div>
-
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-600 dark:text-rose-400">
-            {error}
+          {/* Adım Göstergesi */}
+          <div className="grid grid-cols-2 gap-2 mt-4">
+            <div
+              className={`h-1 rounded-xs transition-colors ${
+                step === 'request' || step === 'verify' || step === 'done'
+                  ? 'bg-[#10B981]'
+                  : 'bg-[#232730]'
+              }`}
+            />
+            <div
+              className={`h-1 rounded-xs transition-colors ${
+                step === 'verify' || step === 'done'
+                  ? 'bg-[#10B981]'
+                  : 'bg-[#232730]'
+              }`}
+            />
           </div>
-        )}
+        </div>
 
-        {step === 'request' && (
-          <form onSubmit={handleRequestCode} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Kullanıcı Adınız
-              </label>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Örn: mert_ai"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
+        <div className="p-6 sm:p-7 pt-5">
+          {error && (
+            <div className="mb-4 p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-400">
+              {error}
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Kayıtlı E-posta Adresiniz
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="mert@novatek.forum"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
-              <p className="mt-1.5 text-[11px] text-slate-400 leading-relaxed">
-                Başka kişilerin hesabınıza izinsiz sıfırlama talebi göndermesini önlemek amacıyla kullanıcı adınız ve kayıtlı e-posta adresiniz birlikte doğrulanır.
-              </p>
-            </div>
+          {step === 'request' && (
+            <form onSubmit={handleRequestCode} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
+                  Kullanıcı Adınız
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="kullanici_adi"
+                  className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20 disabled:opacity-50 transition-all"
-            >
-              <Send className="w-4 h-4" />
-              {loading ? 'Kontrol Ediliyor...' : 'Doğrulama Kodu Oluştur'}
-            </button>
-          </form>
-        )}
-
-        {step === 'verify' && (
-          <form onSubmit={handleResetPassword} className="space-y-4">
-            {generatedCode ? (
-              <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Tek Kullanımlık Sıfırlama Kodunuz
-                  </span>
-                  <button
-                    type="button"
-                    onClick={copyAndFillCode}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-300 hover:underline"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                        Aktarıldı
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        Kodu Otomatik Doldur
-                      </>
-                    )}
-                  </button>
-                </div>
-                <p className="text-xl font-extrabold tracking-widest text-slate-900 dark:text-white font-mono">
-                  {generatedCode}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Kod 15 dakika boyunca geçerlidir.
+              <div>
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
+                  Kayıtlı E-posta Adresiniz
+                </label>
+                <input
+                  type="email"
+                  required
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ornek@eposta.com"
+                  className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                />
+                <p className="mt-1.5 text-[11px] text-[#8B949E] leading-relaxed">
+                  Başka kişilerin hesabınıza izinsiz sıfırlama talebi göndermesini önlemek amacıyla kullanıcı adınız ve kayıtlı e-posta adresiniz birlikte doğrulanır.
                 </p>
               </div>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
-                📧 6 haneli doğrulama kodunuz <strong>{email}</strong> adresine e-posta olarak gönderildi. Lütfen gelen kutunuzu (ve gerekirse Spam/Gereksiz klasörünü) kontrol edin.
-              </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                6 Haneli Doğrulama Kodu
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="123456"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-mono tracking-widest bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Yeni Şifre (En az 8 karakter, harf ve rakam)
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Yeni Şifre (Tekrar)
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('request');
-                  setError('');
-                }}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Geri
-              </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20 disabled:opacity-50 transition-all"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                <ShieldCheck className="w-4 h-4" />
-                {loading ? 'Güncelleniyor...' : 'Şifremi Sıfırla'}
+                <Send className="w-4 h-4" />
+                {loading ? 'Kontrol Ediliyor...' : 'Doğrulama Kodu Gönder'}
               </button>
-            </div>
-          </form>
-        )}
+            </form>
+          )}
 
-        {step === 'done' && (
-          <div className="text-center space-y-4 py-3">
-            <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
+          {step === 'verify' && (
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div className="p-3 rounded-md bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-[#E6EDF3] leading-relaxed flex items-start gap-2.5">
+                <Mail className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+                <span>
+                  6 haneli doğrulama kodunuz <strong className="font-mono text-[#10B981]">{email}</strong> adresine gönderildi (15 dakika geçerlidir). Gelen kutunuzu ve Spam/Gereksiz klasörünü kontrol edin.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
+                  6 Haneli Doğrulama Kodu
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="w-full px-3 py-2 rounded-md text-sm font-mono tracking-widest bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
+                  Yeni Şifre (En az 8 karakter, harf ve rakam)
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-3 pr-10 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8B949E] hover:text-[#E6EDF3]"
+                    title={showPassword ? 'Şifreyi Gizle' : 'Şifreyi Göster'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
+                  Yeni Şifre (Tekrar)
+                </label>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('request');
+                    setError('');
+                  }}
+                  className="px-4 py-2.5 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#30363D] transition-colors cursor-pointer"
+                >
+                  Geri
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {loading ? 'Güncelleniyor...' : 'Şifremi Sıfırla'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {step === 'done' && (
+            <div className="text-center space-y-4 py-2">
+              <div className="w-12 h-12 rounded-md bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-[#E6EDF3]">
+                  Şifreniz Başarıyla Değiştirildi!
+                </h3>
+                <p className="text-xs text-[#8B949E] leading-relaxed">
+                  Güvenliğiniz için diğer cihazlardaki eski oturumlarınız geçersiz kılındı. Artık yeni şifrenizle giriş yapabilirsiniz.
+                </p>
+              </div>
+              <Link
+                href="/giris"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] transition-colors"
+              >
+                Giriş Sayfasına Git
+              </Link>
             </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Şifreniz Başarıyla Değiştirildi!
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Artık yeni şifrenizle hesabınıza giriş yapabilirsiniz.
-              </p>
-            </div>
-            <Link
-              href="/giris"
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md transition-all"
-            >
-              Giriş Sayfasına Git
-            </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
 }
-

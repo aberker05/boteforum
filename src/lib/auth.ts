@@ -9,6 +9,86 @@ const JWT_SECRET = getJwtSecretKey();
 
 export const COOKIE_NAME = 'novaforum_session';
 export const OAUTH_STATE_COOKIE = 'novaforum_oauth_state';
+export const OAUTH_NEXT_COOKIE = 'novaforum_oauth_next';
+
+const RESERVED_OAUTH_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'yonetici',
+  'moderator',
+  'mod',
+  'root',
+  'system',
+  'sistem',
+  'support',
+  'destek',
+  'boteforum',
+  'official',
+  'resmi',
+  'security',
+  'guvenlik',
+  'help',
+  'api',
+  'null',
+  'undefined',
+]);
+
+export function sanitizeNextPath(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '/';
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.startsWith('/giris') ||
+    trimmed.startsWith('/kayit') ||
+    trimmed.startsWith('/api/')
+  ) {
+    return '/';
+  }
+  return trimmed;
+}
+
+export function resolveAppOrigin(request: Request): string {
+  const envOrigin = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (envOrigin) {
+    const isLocalEnv =
+      envOrigin.includes('localhost') || envOrigin.includes('127.0.0.1');
+    if (process.env.NODE_ENV !== 'production' || !isLocalEnv) {
+      try {
+        return new URL(envOrigin).origin;
+      } catch {
+        // ignore malformed env URL and continue
+      }
+    }
+  }
+
+  const fwdHost = request.headers
+    .get('x-forwarded-host')
+    ?.split(',')[0]
+    ?.trim();
+  const fwdProto = request.headers
+    .get('x-forwarded-proto')
+    ?.split(',')[0]
+    ?.trim();
+
+  if (
+    fwdHost &&
+    /^[a-zA-Z0-9.-]+(?::\d+)?$/.test(fwdHost) &&
+    (fwdProto === 'https' || fwdProto === 'http')
+  ) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+
+  return new URL(request.url).origin;
+}
 
 const GOOGLE_AVATAR_COLORS = [
   '#6366f1',
@@ -53,7 +133,14 @@ export async function findOrCreateGoogleUser(email: string, displayName: string)
   });
 
   if (!user) {
-    const baseUsername = sanitizeUsernameFromEmail(cleanEmail);
+    const totalUsers = await prisma.user.count();
+    const isFirstUser = totalUsers === 0;
+
+    const rawBaseUsername = sanitizeUsernameFromEmail(cleanEmail);
+    const baseUsername =
+      !isFirstUser && RESERVED_OAUTH_USERNAMES.has(rawBaseUsername)
+        ? `${rawBaseUsername}_uye`
+        : rawBaseUsername;
     let finalUsername = baseUsername;
 
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -78,9 +165,6 @@ export async function findOrCreateGoogleUser(email: string, displayName: string)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(' ');
 
-    const totalUsers = await prisma.user.count();
-    const isFirstUser = totalUsers === 0;
-
     user = await prisma.user.create({
       data: {
         username: finalUsername,
@@ -102,6 +186,11 @@ export interface SessionPayload {
   userId: string;
   username: string;
   role: string;
+  pwdVer?: string;
+}
+
+export function getPasswordVersion(hashedPassword: string): string {
+  return (hashedPassword || '').slice(-10);
 }
 
 export async function signToken(payload: SessionPayload): Promise<string> {
@@ -171,12 +260,13 @@ export const getCurrentUser = cache(async function getCurrentUserImpl() {
       return cached.data;
     }
 
-    const user = await prisma.user.findUnique({
+    const dbUser = await prisma.user.findUnique({
       where: { id: payload.userId },
       select: {
         id: true,
         username: true,
         email: true,
+        password: true,
         displayName: true,
         bio: true,
         avatarColor: true,
@@ -186,13 +276,20 @@ export const getCurrentUser = cache(async function getCurrentUserImpl() {
       },
     });
 
-    if (!user || user.role === 'BANNED') {
+    if (
+      !dbUser ||
+      dbUser.role === 'BANNED' ||
+      (payload.pwdVer && payload.pwdVer !== getPasswordVersion(dbUser.password))
+    ) {
       globalForAuthCache.userSessionCache.set(payload.userId, {
         data: null,
         expiresAt: now + USER_SESSION_TTL_MS,
       });
       return null;
     }
+
+    const { password: _ignoredPassword, ...user } = dbUser;
+    void _ignoredPassword;
 
     globalForAuthCache.userSessionCache.set(payload.userId, {
       data: user,

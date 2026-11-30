@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { COOKIE_NAME, invalidateUserCache } from '@/lib/auth';
+import { COOKIE_NAME, invalidateUserCache, verifyToken } from '@/lib/auth';
 import { verifyRequestOrigin } from '@/lib/security';
 
 export async function POST(request: Request) {
@@ -8,9 +8,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
   }
 
-  invalidateUserCache();
-
   const cookieStore = await cookies();
+  const existingToken = cookieStore.get(COOKIE_NAME)?.value;
+  if (existingToken) {
+    const payload = await verifyToken(existingToken);
+    if (payload?.userId) {
+      invalidateUserCache(payload.userId);
+    }
+  }
   cookieStore.delete(COOKIE_NAME);
 
   const response = NextResponse.json(

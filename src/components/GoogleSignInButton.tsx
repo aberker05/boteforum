@@ -27,8 +27,10 @@ function GoogleLogo() {
 
 export function GoogleSignInButton({
   label = 'Google ile Devam Et',
+  nextPath = '/',
 }: {
   label?: string;
+  nextPath?: string;
 }) {
   const [oauthConfigured, setOauthConfigured] = useState<boolean | null>(null);
   const [redirecting, setRedirecting] = useState(false);
@@ -71,7 +73,11 @@ export function GoogleSignInButton({
         disabled={redirecting}
         onClick={() => {
           setRedirecting(true);
-          window.location.href = '/api/auth/google';
+          const target =
+            nextPath && nextPath !== '/'
+              ? `/api/auth/google?sonraki=${encodeURIComponent(nextPath)}`
+              : '/api/auth/google';
+          window.location.href = target;
         }}
         className="w-full inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-md text-xs sm:text-sm font-semibold bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] hover:border-[#10B981]/60 hover:bg-[#181C23] transition-colors cursor-pointer disabled:opacity-60"
       >

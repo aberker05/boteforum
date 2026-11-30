@@ -211,7 +211,7 @@ export async function PATCH(request: Request) {
       { id: string; userId: string; code: string; expiresAt: string }[]
     >`
       SELECT * FROM "PasswordReset"
-      WHERE "email" = ${cleanEmail} AND ("code" = ${hashedIncoming} OR "code" = ${cleanCode})
+      WHERE "email" = ${cleanEmail} AND "code" = ${hashedIncoming}
       LIMIT 1
     `;
 
