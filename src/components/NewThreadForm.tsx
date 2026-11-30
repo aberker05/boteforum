@@ -264,9 +264,9 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
       <div className="flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-indigo-600"
+          className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-[#8B949E] hover:text-[#10B981] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           Foruma Dön
         </Link>
       </div>
@@ -305,7 +305,7 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
         </div>
 
         {error && (
-          <div className="mb-5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-600 dark:text-rose-400">
+          <div className="mb-5 p-3.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs font-medium text-rose-400">
             {error}
           </div>
         )}
@@ -313,10 +313,10 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Kategori Seçimi */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] mb-2">
               Kategori Seçin
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {standardCategories.map((cat) => {
                 const selected = categoryId === cat.id;
                 return (
@@ -324,19 +324,16 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryId(cat.id)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`p-3 rounded-md border text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'border-[#10B981] bg-[#10B981]/10'
+                        : 'border-[#232730] bg-[#0D0F12] hover:border-[#343B48]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <span
-                        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: `${cat.color}20`,
-                          color: cat.color,
-                        }}
+                        className="w-7 h-7 rounded-sm flex items-center justify-center shrink-0 border border-[#232730] bg-[#15181E]"
+                        style={{ color: cat.color }}
                       >
                         <CategoryIcon
                           name={cat.icon || 'MessageSquare'}
@@ -344,11 +341,11 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                           color={cat.color}
                         />
                       </span>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      <span className="text-xs font-bold text-[#E6EDF3]">
                         {cat.name}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                    <p className="text-[11px] text-[#8B949E] mt-1 line-clamp-1">
                       {cat.description}
                     </p>
                   </button>
@@ -359,19 +356,19 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               <button
                 type="button"
                 onClick={() => setCategoryId('OTHER')}
-                className={`p-3 rounded-xl border text-left transition-all ${
+                className={`p-3 rounded-md border text-left transition-colors cursor-pointer ${
                   isOtherSelected
-                    ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                    : 'border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500'
+                    ? 'border-[#10B981] bg-[#10B981]/10'
+                    : 'border-dashed border-[#232730] bg-[#0D0F12] hover:border-[#10B981]/50'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
+                  <Layers className="w-3.5 h-3.5 text-[#10B981]" />
+                  <span className="text-xs font-bold text-[#E6EDF3]">
                     Diğer (Farklı Konu Alanı)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                <p className="text-[11px] text-[#8B949E] mt-1 line-clamp-1">
                   Yukarıdaki başlıklara uymayan konularınız için özel alan belirtin.
                 </p>
               </button>
@@ -379,8 +376,8 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
 
             {/* Diğer Seçildiğinde Açılan Özel Konu Alanı Kutusu */}
             {isOtherSelected && (
-              <div className="mt-3 p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2.5">
-                <label className="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
+              <div className="mt-3 p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-2.5">
+                <label className="block text-xs font-mono font-bold text-[#10B981]">
                   Diğer Konu Alanı / Alt Başlığı Seçin veya Yazın *
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -391,16 +388,16 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                         key={t.label}
                         type="button"
                         onClick={() => setCustomTopic(t.label)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400'
+                            ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
+                            : 'bg-[#15181E] border-[#232730] text-[#E6EDF3] hover:border-[#10B981]/50'
                         }`}
                       >
                         <CategoryIcon
                           name={t.icon}
                           className="w-3.5 h-3.5"
-                          color={active ? '#ffffff' : t.color}
+                          color={active ? '#0D0F12' : t.color}
                         />
                         <span>{t.label}</span>
                       </button>
@@ -413,9 +410,9 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                   value={customTopic}
                   onChange={(e) => setCustomTopic(e.target.value)}
                   placeholder="Örn: Siber Güvenlik, Oyun Geliştirme, Donanım Tavsiyesi, Robotik..."
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full px-3.5 py-2 rounded-md text-sm bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[#8B949E]">
                   Yukarıdaki ikonlu alanlardan birine tıklayabilir veya kendi özel konu başlığınızı yazabilirsiniz.
                 </p>
               </div>
@@ -424,7 +421,7 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
 
           {/* Konu Başlığı */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] mb-2">
               Konu Başlığı
             </label>
             <input
@@ -433,14 +430,14 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Örn: Next.js 15'te Server Actions ile form doğrulama nasıl yapılır?"
-              className="w-full px-4 py-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+              className="w-full px-3.5 py-2.5 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
             />
           </div>
 
           {/* Etiketler */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-indigo-500" />
+            <label className="block text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] mb-2 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-[#10B981]" />
               Etiketler (Virgülle ayırın, en fazla 5 adet)
             </label>
             <input
@@ -448,13 +445,13 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               value={tags}
               onChange={(e) => setTags(e.target.value)}
               placeholder="Örn: nextjs, react, typescript, yardım"
-              className="w-full px-4 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+              className="w-full px-3.5 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
             />
           </div>
 
           {/* Zengin Markdown Editörü */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] mb-2">
               Konu İçeriği
             </label>
             <MarkdownEditor
@@ -528,17 +525,17 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
           </div>
 
           {/* İsteğe Bağlı Anket Oluşturma Alanı */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-4 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="rounded-md border border-[#232730] bg-[#0D0F12] p-4 space-y-4">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-md bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 flex items-center justify-center shrink-0">
                   <BarChart3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3]">
                     Konuya Anket Ekle (İsteğe Bağlı)
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-[#8B949E]">
                     Topluluğun fikrini almak için çoktan seçmeli bir oylama başlatın.
                   </p>
                 </div>
@@ -547,10 +544,10 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               <button
                 type="button"
                 onClick={() => setHasPoll(!hasPoll)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                className={`shrink-0 px-3.5 py-1.5 rounded-md text-xs font-mono font-semibold border transition-colors cursor-pointer ${
                   hasPoll
-                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25'
-                    : 'bg-indigo-600 text-white hover:bg-indigo-500'
+                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30 hover:bg-rose-500/25'
+                    : 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/40 hover:bg-[#10B981]/25'
                 }`}
               >
                 {hasPoll ? 'Anketi Kaldır' : '+ Anket Oluştur'}
@@ -558,27 +555,27 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
             </div>
 
             {hasPoll && (
-              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+              <div className="pt-3 border-t border-[#232730] space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Anket Sorusu *
                   </label>
                   <input
                     type="text"
                     value={pollQuestion}
                     onChange={(e) => setPollQuestion(e.target.value)}
-                    placeholder="Örn: Sizce 2026 yılında hangi web framework'ü daha çok tercih edilecek?"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    placeholder="Örn: Sizce bu yıl hangi web framework'ü daha çok tercih edilecek?"
+                    className="w-full px-3.5 py-2 rounded-md text-sm bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3]">
                     Seçenekler (En az 2, en fazla 6 seçenek)
                   </label>
                   {pollOptions.map((opt, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <span className="w-6 text-center text-xs font-bold text-slate-400">
+                      <span className="w-6 text-center text-xs font-mono font-bold text-[#8B949E]">
                         {idx + 1}.
                       </span>
                       <input
@@ -586,13 +583,13 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                         value={opt}
                         onChange={(e) => handleOptionChange(idx, e.target.value)}
                         placeholder={`${idx + 1}. Seçenek`}
-                        className="flex-1 px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                        className="flex-1 px-3.5 py-2 rounded-md text-xs sm:text-sm bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                       />
                       {pollOptions.length > 2 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveOption(idx)}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                          className="p-2 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#15181E] transition-colors cursor-pointer"
                           title="Seçeneği Sil"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -606,7 +603,7 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                   <button
                     type="button"
                     onClick={handleAddOption}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold text-[#10B981] bg-[#15181E] border border-[#232730] hover:border-[#10B981]/50 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Yeni Seçenek Ekle ({pollOptions.length}/6)
@@ -619,14 +616,14 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
           <div className="pt-2 flex items-center justify-end gap-3">
             <Link
               href="/"
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="px-4 py-2.5 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]"
             >
               İptal
             </Link>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20 disabled:opacity-50 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Send className="w-4 h-4" />
               {loading ? 'Yayınlanıyor...' : 'Konuyu Yayınla'}

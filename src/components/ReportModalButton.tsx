@@ -81,8 +81,8 @@ export function ReportModalButton({
         title={targetType === 'THREAD' ? 'Konuyu Rapor Et' : 'Yorumu Rapor Et'}
         className={
           compact
-            ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors'
-            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-amber-600 hover:border-amber-500/40 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors'
+            ? 'inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-xs font-medium text-[#8B949E] hover:text-[#F59E0B] hover:bg-[#15181E] transition-colors cursor-pointer'
+            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-mono text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#F59E0B] hover:border-[#F59E0B]/45 transition-colors cursor-pointer'
         }
       >
         <Flag className="w-3.5 h-3.5" />
@@ -90,17 +90,17 @@ export function ReportModalButton({
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Flag className="w-4 h-4 text-amber-500" />
+              <h3 className="text-base font-bold text-[#E6EDF3] flex items-center gap-2">
+                <Flag className="w-4 h-4 text-[#F59E0B]" />
                 {targetType === 'THREAD' ? 'Konuyu Rapor Et' : 'Yorumu Rapor Et'}
               </h3>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -108,17 +108,17 @@ export function ReportModalButton({
 
             {submitted ? (
               <div className="text-center py-4 space-y-3">
-                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                <CheckCircle2 className="w-10 h-10 text-[#10B981] mx-auto" />
+                <h4 className="text-sm font-bold text-[#E6EDF3]">
                   Bildiriminiz Yönetime İletildi
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#8B949E]">
                   Topluluk kurallarını korumamıza yardımcı olduğunuz için teşekkür ederiz. Yöneticiler en kısa sürede inceleyecektir.
                 </p>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="mt-2 px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"
+                  className="mt-2 px-5 py-2 rounded-md text-xs font-mono font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] cursor-pointer"
                 >
                   Tamam
                 </button>
@@ -126,23 +126,23 @@ export function ReportModalButton({
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 {error && (
-                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+                  <div className="p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
                     {error}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-2">
                     Raporlama Nedeni Seçin
                   </label>
                   <div className="space-y-1.5">
                     {REPORT_REASONS.map((r) => (
                       <label
                         key={r}
-                        className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                        className={`flex items-center gap-2.5 p-2.5 rounded-md border text-xs font-medium cursor-pointer transition-colors ${
                           reason === r
-                            ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
-                            : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            ? 'border-[#F59E0B] bg-[#F59E0B]/10 text-[#F59E0B]'
+                            : 'border-[#232730] bg-[#0D0F12] text-[#E6EDF3] hover:border-[#343B48]'
                         }`}
                       >
                         <input
@@ -151,7 +151,7 @@ export function ReportModalButton({
                           value={r}
                           checked={reason === r}
                           onChange={() => setReason(r)}
-                          className="text-indigo-600 focus:ring-indigo-500"
+                          className="text-[#F59E0B] focus:ring-[#F59E0B]"
                         />
                         {r}
                       </label>
@@ -160,7 +160,7 @@ export function ReportModalButton({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Ek Açıklama (İsteğe Bağlı)
                   </label>
                   <textarea
@@ -168,7 +168,7 @@ export function ReportModalButton({
                     value={details}
                     onChange={(e) => setDetails(e.target.value)}
                     placeholder="Yöneticiler için kısa bir not ekleyebilirsiniz..."
-                    className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-xs bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
 
@@ -176,14 +176,14 @@ export function ReportModalButton({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="px-3.5 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]"
                   >
                     Vazgeç
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-50"
+                    className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#F59E0B] hover:bg-[#D97706] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                   >
                     {loading ? 'Gönderiliyor...' : 'Raporu Gönder'}
                   </button>

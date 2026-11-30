@@ -95,22 +95,22 @@ export default async function PrivacyPolicyPage() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="max-w-4xl mx-auto space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8B949E] hover:text-[#10B981] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           Foruma Dön
         </Link>
 
         <Link
           href="/kurallar"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10B981] hover:underline"
         >
           <FileText className="w-3.5 h-3.5" />
-          Topluluk Kuralları & Rozet Rehberi
+          Topluluk Kuralları &amp; Rozet Rehberi
         </Link>
       </div>
 
@@ -160,52 +160,52 @@ export default async function PrivacyPolicyPage() {
       {/* BÖLÜM 1: HANGİ VERİYİ NEDEN İSTİYORUZ? */}
       <section
         id="veri-tablosu"
-        className="scroll-mt-24 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-6 sm:p-8 space-y-5"
+        className="scroll-mt-24 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4"
       >
         <div className="space-y-1">
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <Database className="w-5 h-5 text-indigo-500" />
+          <h2 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+            <Database className="w-4 h-4 text-[#10B981]" />
             1. Hangi Veriyi Neden İstiyoruz? (Açık Veri Envanteri)
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            {fullName}, veri minimizasyonu ilkesini benimser; yalnızca forumun çalışması için zorunlu olan verileri talep eder. Telefon numarası, T.C. kimlik numarası veya ev adresi gibi hassas kişisel veriler <strong>asla talep edilmez</strong>.
+          <p className="text-xs sm:text-sm text-[#8B949E] leading-relaxed">
+            {fullName}, veri minimizasyonu ilkesini benimser; yalnızca forumun çalışması için zorunlu olan verileri talep eder. Telefon numarası, T.C. kimlik numarası veya ev adresi gibi hassas kişisel veriler <strong className="text-[#E6EDF3]">asla talep edilmez</strong>.
           </p>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {dataItems.map((item) => (
             <div
               key={item.field}
-              className="p-4 sm:p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+              className="p-4 rounded-md border border-[#232730] bg-[#0D0F12] space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-bold text-[#E6EDF3]">
                   {item.field}
                 </h3>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold border ${
                     item.isPublic
-                      ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20'
-                      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      ? 'bg-[#3B82F6]/10 text-[#3B82F6] border-[#3B82F6]/30'
+                      : 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30'
                   }`}
                 >
                   {item.isPublic ? (
-                    <Eye className="w-3.5 h-3.5" />
+                    <Eye className="w-3 h-3" />
                   ) : (
-                    <EyeOff className="w-3.5 h-3.5" />
+                    <EyeOff className="w-3 h-3" />
                   )}
                   {item.visibility}
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                <strong>İstenme Amacı:</strong> {item.purpose}
+              <p className="text-xs sm:text-sm text-[#8B949E] leading-relaxed">
+                <strong className="text-[#E6EDF3]">İstenme Amacı:</strong> {item.purpose}
               </p>
 
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <p className="text-[11px] sm:text-xs font-mono text-[#8B949E] flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
                 <span>
-                  <strong>Saklama & Kontrol:</strong> {item.storage}
+                  <strong className="text-[#E6EDF3]">Saklama &amp; Kontrol:</strong> {item.storage}
                 </span>
               </p>
             </div>
@@ -216,43 +216,43 @@ export default async function PrivacyPolicyPage() {
       {/* BÖLÜM 2: ÇEREZ (COOKIE) VE YEREL DEPOLAMA POLİTİKASI */}
       <section
         id="cerezler"
-        className="scroll-mt-24 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-6 sm:p-8 space-y-4"
+        className="scroll-mt-24 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4"
       >
-        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-          <Cookie className="w-5 h-5 text-amber-500" />
+        <h2 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+          <Cookie className="w-4 h-4 text-[#F59E0B]" />
           2. Çerez (Cookie) ve Tarayıcı Depolama Politikası
         </h2>
 
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Sitemizde <strong>üçüncü taraf reklam, davranışsal profilleme veya çapraz site takip çerezleri (Tracking Cookies) KULLANILMAMAKTADIR</strong>. Yalnızca sitenin temel işlevselliği için zorunlu olan aşağıdaki 2 teknik kayıt kullanılır:
+        <p className="text-xs sm:text-sm text-[#8B949E] leading-relaxed">
+          Sitemizde <strong className="text-[#E6EDF3]">üçüncü taraf reklam, davranışsal profilleme veya çapraz site takip çerezleri (Tracking Cookies) KULLANILMAMAKTADIR</strong>. Yalnızca sitenin temel işlevselliği için zorunlu olan aşağıdaki 2 teknik kayıt kullanılır:
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="p-4 rounded-md border border-[#232730] bg-[#0D0F12] space-y-2">
+            <div className="flex items-center justify-between gap-2 font-mono">
+              <span className="px-2 py-0.5 rounded-sm text-xs font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
                 novaforum_session
               </span>
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="text-[10px] font-semibold text-[#10B981]">
                 Zorunlu Oturum Çerezi
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Giriş yaptığınızda her sayfa geçişinde tekrar şifre girmemeniz için kullanılır. <code>HttpOnly</code>, <code>SameSite=Lax</code> ve <code>Secure</code> bayraklarıyla korunur; çıkış yaptığınızda (<code>Çıkış Yap</code>) anında silinir.
+            <p className="text-xs text-[#8B949E] leading-relaxed">
+              Giriş yaptığınızda her sayfa geçişinde tekrar şifre girmemeniz için kullanılır. <code className="font-mono text-[#E6EDF3]">HttpOnly</code>, <code className="font-mono text-[#E6EDF3]">SameSite=Lax</code> ve <code className="font-mono text-[#E6EDF3]">Secure</code> bayraklarıyla korunur; çıkış yaptığınızda anında silinir.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+          <div className="p-4 rounded-md border border-[#232730] bg-[#0D0F12] space-y-2">
+            <div className="flex items-center justify-between gap-2 font-mono">
+              <span className="px-2 py-0.5 rounded-sm text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
                 theme (localStorage)
               </span>
-              <span className="text-[11px] font-bold text-slate-500">
+              <span className="text-[10px] font-semibold text-[#8B949E]">
                 Görünüm Tercihi
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Üst menüden seçtiğiniz <strong>Karanlık (Dark)</strong> veya <strong>Aydınlık (Light)</strong> mod tercihini yalnızca kendi tarayıcınızda hatırlar; sunucuya gönderilmez.
+            <p className="text-xs text-[#8B949E] leading-relaxed">
+              Seçtiğiniz görünüm tercihini yalnızca kendi tarayıcınızda hatırlar; sunucuya gönderilmez.
             </p>
           </div>
         </div>
@@ -261,50 +261,50 @@ export default async function PrivacyPolicyPage() {
       {/* BÖLÜM 3: TEKNİK VERİ GÜVENLİĞİ MİMARİSİ */}
       <section
         id="guvenlik"
-        className="scroll-mt-24 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-6 sm:p-8 space-y-4"
+        className="scroll-mt-24 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4"
       >
-        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-          <Lock className="w-5 h-5 text-emerald-500" />
+        <h2 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#10B981]" />
           3. Verilerinizi Nasıl Koruyoruz? (Teknik Güvenlik Mimarisi)
         </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
-            <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 text-indigo-500" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-[#8B949E]">
+          <div className="p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-1.5">
+            <h3 className="font-bold text-[#E6EDF3] flex items-center gap-1.5">
+              <KeyRound className="w-4 h-4 text-[#10B981]" />
               Bcrypt Kriptografik Şifreleme
             </h3>
-            <p>
-              Parolalarınız veritabanına kaydedilmeden önce tuzlama (salting) ve 10 turlu <strong>bcrypt</strong> özetleme işleminden geçer. Veritabanı yöneticileri dahi şifrenizi göremez.
+            <p className="leading-relaxed">
+              Parolalarınız veritabanına kaydedilmeden önce tuzlama (salting) ve 10 turlu <strong className="text-[#E6EDF3]">bcrypt</strong> özetleme işleminden geçer. Veritabanı yöneticileri dahi şifrenizi göremez.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
-            <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Server className="w-4 h-4 text-emerald-500" />
-              Satır Düzeyinde Güvenlik (RLS) & SQL Koruması
+          <div className="p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-1.5">
+            <h3 className="font-bold text-[#E6EDF3] flex items-center gap-1.5">
+              <Server className="w-4 h-4 text-[#10B981]" />
+              Satır Düzeyinde Güvenlik (RLS) &amp; SQL Koruması
             </h3>
-            <p>
-              Tüm veritabanı sorguları parametreli <strong>Prisma ORM</strong> katmanından geçer (SQL Injection koruması) ve <strong>Row Level Security (RLS)</strong> ile dış erişime kapatılmıştır.
+            <p className="leading-relaxed">
+              Tüm veritabanı sorguları parametreli <strong className="text-[#E6EDF3]">Prisma ORM</strong> katmanından geçer ve <strong className="text-[#E6EDF3]">Row Level Security (RLS)</strong> ile dış erişime kapatılmıştır.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
-            <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-amber-500" />
+          <div className="p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-1.5">
+            <h3 className="font-bold text-[#E6EDF3] flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
               XSS, SVG ve Zararlı Kod Filtresi
             </h3>
-            <p>
-              Markdown içeriklerinde ve görsel yüklemelerinde çalıştırılabilir <code>javascript:</code> bağlantıları ve <code>image/svg+xml</code> vektör betikleri otomatik olarak reddedilir.
+            <p className="leading-relaxed">
+              Markdown içeriklerinde çalıştırılabilir <code className="font-mono text-[#E6EDF3]">javascript:</code> bağlantıları ve <code className="font-mono text-[#E6EDF3]">image/svg+xml</code> betikleri otomatik olarak reddedilir.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
-            <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <UserCheck className="w-4 h-4 text-rose-500" />
+          <div className="p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-1.5">
+            <h3 className="font-bold text-[#E6EDF3] flex items-center gap-1.5">
+              <UserCheck className="w-4 h-4 text-rose-400" />
               Brute-Force (Kaba Kuvvet) Kilidi
             </h3>
-            <p>
+            <p className="leading-relaxed">
               Hesabınıza üst üste 5 kez hatalı şifre girildiğinde ilgili hesap otomatik olarak 15 dakika boyunca korumaya alınır.
             </p>
           </div>
@@ -314,40 +314,40 @@ export default async function PrivacyPolicyPage() {
       {/* BÖLÜM 4: KVKK KAPSAMINDA KULLANICI HAKLARI */}
       <section
         id="kvkk"
-        className="scroll-mt-24 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-6 sm:p-8 space-y-4"
+        className="scroll-mt-24 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4"
       >
-        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-          <Scale className="w-5 h-5 text-violet-500" />
+        <h2 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+          <Scale className="w-4 h-4 text-[#10B981]" />
           4. KVKK Kapsamında Haklarınız ve Veri Kontrolü
         </h2>
 
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#8B949E] leading-relaxed">
           6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve genel veri koruma ilkeleri uyarınca topluluk üyelerimiz aşağıdaki haklara sahiptir:
         </p>
 
-        <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <ul className="space-y-2.5 text-xs sm:text-sm text-[#8B949E] leading-relaxed">
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
             <span>
-              <strong>Bilgilerinizi Anında Güncelleme Hakkı:</strong> Profil sayfanızda yer alan <em>&ldquo;Profili & Şifreyi Düzenle&rdquo;</em> butonu üzerinden görünen adınızı, e-posta adresinizi, biyografinizi ve şifrenizi dilediğiniz an değiştirebilirsiniz.
+              <strong className="text-[#E6EDF3]">Bilgilerinizi Anında Güncelleme Hakkı:</strong> Profil sayfanızda yer alan <em>&ldquo;Profili &amp; Fotoğrafı Düzenle&rdquo;</em> butonu üzerinden görünen adınızı, e-posta adresinizi, biyografinizi ve şifrenizi dilediğiniz an değiştirebilirsiniz.
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
             <span>
-              <strong>Paylaşımlarınızı Düzenleme ve Silme Hakkı:</strong> Açtığınız konuları ve yazdığınız tüm yorumları kendi profilinizden veya ilgili konu sayfasından doğrudan düzenleyebilir ya da kalıcı olarak silebilirsiniz.
+              <strong className="text-[#E6EDF3]">Paylaşımlarınızı Düzenleme ve Silme Hakkı:</strong> Açtığınız konuları ve yazdığınız tüm yorumları kendi profilinizden veya ilgili konu sayfasından doğrudan düzenleyebilir ya da kalıcı olarak silebilirsiniz.
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
             <span>
-              <strong>Üçüncü Taraflarla Paylaşılmama Garantisi:</strong> Kayıtlı e-posta adresiniz ve hesap bilgileriniz hiçbir koşulda reklam ağlarına veya üçüncü taraf veri simsarlarına satılmaz, kiralanmaz ve aktarılmaz.
+              <strong className="text-[#E6EDF3]">Üçüncü Taraflarla Paylaşılmama Garantisi:</strong> Kayıtlı e-posta adresiniz ve hesap bilgileriniz hiçbir koşulda reklam ağlarına veya üçüncü taraflara satılmaz ve aktarılmaz.
             </span>
           </li>
           <li className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
             <span>
-              <strong>Unutulma ve Hesap Silme Hakkı:</strong> Hesabınızın ve ilişkili tüm verilerinizin sistemden tamamen kaldırılmasını talep etmek için yönetim ekibine ulaşabilirsiniz; talebiniz doğrultusunda tüm kayıtlarınız kalıcı olarak silinir.
+              <strong className="text-[#E6EDF3]">Unutulma ve Hesap Silme Hakkı:</strong> Hesabınızın ve ilişkili tüm verilerinizin sistemden tamamen kaldırılmasını talep etmek için <Link href="/destek" className="font-mono font-semibold text-[#10B981] hover:underline">Destek Merkezi</Link> üzerinden ulaşabilirsiniz.
             </span>
           </li>
         </ul>

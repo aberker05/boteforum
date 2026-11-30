@@ -162,30 +162,30 @@ export function ProfileEditModal({
           setSuccessMsg('');
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-mono font-semibold border border-[#232730] bg-[#0D0F12] text-[#E6EDF3] hover:border-[#10B981]/60 hover:text-[#10B981] transition-colors cursor-pointer"
       >
         <Edit2 className="w-3.5 h-3.5" />
-        Profili & Fotoğrafı Düzenle
+        Profili &amp; Fotoğrafı Düzenle
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Hesap & Profil Ayarları
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3]">
+                Hesap &amp; Profil Ayarları
               </h3>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Sekmeler */}
-            <div className="flex gap-1 p-1 mb-4 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <div className="grid grid-cols-2 gap-1.5 p-1 mb-4 rounded-md bg-[#0D0F12] border border-[#232730]">
               <button
                 type="button"
                 onClick={() => {
@@ -193,14 +193,14 @@ export function ProfileEditModal({
                   setError('');
                   setSuccessMsg('');
                 }}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-xs font-mono font-semibold transition-colors cursor-pointer ${
                   tab === 'profile'
-                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-[#10B981] text-[#0D0F12]'
+                    : 'text-[#8B949E] hover:text-[#E6EDF3]'
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                Profil & Fotoğraf
+                Profil &amp; Fotoğraf
               </button>
               <button
                 type="button"
@@ -209,10 +209,10 @@ export function ProfileEditModal({
                   setError('');
                   setSuccessMsg('');
                 }}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-xs font-mono font-semibold transition-colors cursor-pointer ${
                   tab === 'security'
-                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-[#10B981] text-[#0D0F12]'
+                    : 'text-[#8B949E] hover:text-[#E6EDF3]'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -221,13 +221,13 @@ export function ProfileEditModal({
             </div>
 
             {error && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+              <div className="mb-4 p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
                 {error}
               </div>
             )}
 
             {successMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
+              <div className="mb-4 p-3 rounded-md bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-[#10B981]">
                 {successMsg}
               </div>
             )}
@@ -236,14 +236,14 @@ export function ProfileEditModal({
               {tab === 'profile' ? (
                 <>
                   {/* Profil Fotoğrafı Yükleme Bölümü */}
-                  <div className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-4">
+                  <div className="p-3.5 rounded-md border border-[#232730] bg-[#0D0F12] flex items-center gap-4">
                     <UserAvatar
                       name={displayName || initialDisplayName}
                       avatar={combinedAvatarValue}
-                      className="w-16 h-16 rounded-2xl text-2xl shadow-md"
+                      className="w-16 h-16 rounded-md text-2xl border border-[#232730]"
                     />
                     <div className="flex-1 min-w-0 space-y-2">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <p className="text-xs font-mono font-bold text-[#E6EDF3]">
                         Profil Fotoğrafı
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -258,7 +258,7 @@ export function ProfileEditModal({
                           type="button"
                           disabled={uploadingPhoto}
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] transition-colors cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           {uploadingPhoto ? 'İşleniyor...' : 'Fotoğraf Seç'}
@@ -267,21 +267,21 @@ export function ProfileEditModal({
                           <button
                             type="button"
                             onClick={() => setAvatarImageUrl('')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-mono font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             Kaldır
                           </button>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-[#8B949E]">
                         Otomatik kare (1:1) kırpılır ve sıkıştırılır.
                       </p>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       Görünen Ad Soyad
                     </label>
                     <input
@@ -289,15 +289,15 @@ export function ProfileEditModal({
                       required
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                     />
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-[#8B949E]">
                       Konu ve yorumlarınızda yazar adı olarak herkese açık görünür.
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       E-posta Adresi
                     </label>
                     <input
@@ -305,15 +305,15 @@ export function ProfileEditModal({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                     />
-                    <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                    <p className="mt-1 text-[11px] text-[#10B981]">
                       🔒 Gizlidir; profil sayfanızda diğer üyelere asla gösterilmez.
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       Hakkımda (Biyografi)
                     </label>
                     <textarea
@@ -321,27 +321,27 @@ export function ProfileEditModal({
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Kendinizden ve ilgi alanlarınızdan kısaca bahsedin..."
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                     />
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 text-[11px] text-[#8B949E]">
                       İsteğe bağlıdır. Profil sayfanızda topluluk üyelerine görünür.
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-2">
                       Varsayılan Avatar Rengi (Fotoğraf yoksa görünür)
                     </label>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2">
                       {COLORS.map((color) => (
                         <button
                           key={color}
                           type="button"
                           onClick={() => setBaseColor(color)}
-                          className="w-8 h-8 rounded-xl flex items-center justify-center text-white transition-transform hover:scale-110 cursor-pointer"
+                          className="w-7 h-7 rounded-sm flex items-center justify-center text-white border border-[#232730] transition-transform hover:scale-105 cursor-pointer"
                           style={{ backgroundColor: color }}
                         >
-                          {baseColor === color && <Check className="w-4 h-4" />}
+                          {baseColor === color && <Check className="w-3.5 h-3.5" />}
                         </button>
                       ))}
                     </div>
@@ -350,7 +350,7 @@ export function ProfileEditModal({
               ) : (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       Mevcut Şifreniz
                     </label>
                     <input
@@ -359,12 +359,12 @@ export function ProfileEditModal({
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       Yeni Şifre (En az 8 karakter, harf ve rakam)
                     </label>
                     <input
@@ -373,12 +373,12 @@ export function ProfileEditModal({
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                       Yeni Şifre (Tekrar)
                     </label>
                     <input
@@ -387,7 +387,7 @@ export function ProfileEditModal({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                     />
                   </div>
                 </>
@@ -397,14 +397,14 @@ export function ProfileEditModal({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-3.5 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]"
                 >
                   Kapat
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {saving
                     ? 'Kaydediliyor...'

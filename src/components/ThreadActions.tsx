@@ -190,14 +190,14 @@ export function ThreadActions({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 font-mono">
         <button
           type="button"
           onClick={toggleBookmark}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
             bookmarked
-              ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
-              : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#F59E0B]'
+              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
           }`}
         >
           <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-current' : ''}`} />
@@ -207,12 +207,12 @@ export function ThreadActions({
         <button
           type="button"
           onClick={handleShare}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48] transition-colors cursor-pointer"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-500" />
-              Kopyalandı
+              <Check className="w-3.5 h-3.5 text-[#10B981]" />
+              <span className="text-[#10B981]">Kopyalandı</span>
             </>
           ) : (
             <>
@@ -243,7 +243,7 @@ export function ThreadActions({
                 setEditError('');
                 setEditOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/50 transition-colors cursor-pointer"
             >
               <Edit2 className="w-3.5 h-3.5" />
               Düzenle / Taşı
@@ -252,14 +252,14 @@ export function ThreadActions({
             <button
               type="button"
               onClick={() => handleAction('toggleSolved')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
                 solved
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
-                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-[#10B981]/15 border-[#10B981]/45 text-[#10B981]'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/40'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              {solved ? 'Çözüldü İşaretini Kaldır' : 'Çözüldü İşaretle'}
+              {solved ? 'Çözüldü Kaldır' : 'Çözüldü İşaretle'}
             </button>
           </>
         )}
@@ -269,10 +269,10 @@ export function ThreadActions({
             <button
               type="button"
               onClick={() => handleAction('togglePin')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
                 pinned
-                  ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-400'
-                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#F59E0B]'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#F59E0B] hover:border-[#F59E0B]/40'
               }`}
             >
               <Pin className="w-3.5 h-3.5" />
@@ -282,10 +282,10 @@ export function ThreadActions({
             <button
               type="button"
               onClick={() => handleAction('toggleLock')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
                 locked
-                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400'
-                  : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-rose-500/15 border-rose-500/45 text-rose-400'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-rose-400 hover:border-rose-500/40'
               }`}
             >
               <Lock className="w-3.5 h-3.5" />
@@ -299,7 +299,7 @@ export function ThreadActions({
             type="button"
             disabled={loading}
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0D0F12] border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Sil
@@ -309,30 +309,30 @@ export function ThreadActions({
 
       {/* Konu Düzenleme Modalı */}
       {editOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3]">
                 Konuyu Düzenle
               </h3>
               <button
                 type="button"
                 onClick={() => setEditOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {editError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+              <div className="mb-4 p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
                 {editError}
               </div>
             )}
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   Konu Başlığı
                 </label>
                 <input
@@ -340,19 +340,19 @@ export function ThreadActions({
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full px-3.5 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               {categories.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                     Kategori (Konuyu Başka Kategoriye Taşı)
                   </label>
                   <select
                     value={editCategoryId}
                     onChange={(e) => setEditCategoryId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   >
                     {categories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
@@ -364,7 +364,7 @@ export function ThreadActions({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   Etiketler (Virgülle ayırın, en fazla 5 adet)
                 </label>
                 <input
@@ -372,12 +372,12 @@ export function ThreadActions({
                   value={editTags}
                   onChange={(e) => setEditTags(e.target.value)}
                   placeholder="nextjs, react, mimari"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full px-3.5 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   İçerik (Markdown)
                 </label>
                 <MarkdownEditor
@@ -391,14 +391,14 @@ export function ThreadActions({
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-3.5 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
                 </button>
