@@ -28,9 +28,14 @@ export default async function AdminPage() {
     reports,
     supportTickets,
     siteSettings,
+    totalUsersCount,
+    totalThreadsCount,
+    solvedThreadsCount,
+    totalCommentsCount,
   ] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: 'desc' },
+      take: 300,
       select: {
         id: true,
         username: true,
@@ -58,6 +63,7 @@ export default async function AdminPage() {
     }),
     prisma.thread.findMany({
       orderBy: { createdAt: 'desc' },
+      take: 300,
       include: {
         author: {
           select: {
@@ -80,6 +86,7 @@ export default async function AdminPage() {
     }),
     prisma.comment.findMany({
       orderBy: { createdAt: 'desc' },
+      take: 300,
       include: {
         author: {
           select: {
@@ -102,20 +109,20 @@ export default async function AdminPage() {
     getAllReports(),
     getAllSupportTickets(),
     getSiteSettings(),
+    prisma.user.count(),
+    prisma.thread.count(),
+    prisma.thread.count({ where: { isSolved: true } }),
+    prisma.comment.count(),
   ]);
-
-  const totalThreads = threads.length;
-  const solvedThreads = threads.filter((t) => t.isSolved).length;
-  const totalComments = comments.length;
 
   return (
     <AdminDashboard
       currentAdminId={user.id}
       stats={{
-        totalUsers: users.length,
-        totalThreads,
-        solvedThreads,
-        totalComments,
+        totalUsers: totalUsersCount,
+        totalThreads: totalThreadsCount,
+        solvedThreads: solvedThreadsCount,
+        totalComments: totalCommentsCount,
         totalCategories: categories.length,
       }}
       users={users}

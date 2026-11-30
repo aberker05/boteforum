@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
@@ -58,16 +58,36 @@ export async function PATCH(
 
     if (action === 'toggleSolved' && (isAuthor || isModerator)) {
       const nextSolved = !thread.isSolved;
-      const updated = await prisma.thread.update({
-        where: { id: thread.id },
-        data: { isSolved: nextSolved },
-      });
+
       if (!nextSolved) {
+        const previouslyAccepted = await prisma.comment.findMany({
+          where: { threadId: thread.id, isAccepted: true },
+          select: { id: true, authorId: true },
+        });
+
         await prisma.comment.updateMany({
           where: { threadId: thread.id, isAccepted: true },
           data: { isAccepted: false },
         });
+
+        // Çözüm işareti kaldırıldığında daha önce verilen +25 çözüm puanını adil şekilde geri düş
+        for (const prev of previouslyAccepted) {
+          if (prev.authorId !== thread.authorId) {
+            await prisma.user
+              .update({
+                where: { id: prev.authorId },
+                data: { reputation: { increment: -25 } },
+              })
+              .catch(() => {});
+            invalidateUserCache(prev.authorId);
+          }
+        }
       }
+
+      const updated = await prisma.thread.update({
+        where: { id: thread.id },
+        data: { isSolved: nextSolved },
+      });
       invalidateHomeCache();
       return NextResponse.json({ thread: updated });
     }

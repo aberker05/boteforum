@@ -10,6 +10,5 @@ export const prisma =
     log: ['error'],
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+// Hem geliştirme hem de üretim (sıcak sunucu örnekleri) ortamında bağlantı havuzunu tekilleştir
+globalForPrisma.prisma = prisma;

@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { slugify } from '@/lib/utils';
 import { validateContentLength, verifyRequestOrigin } from '@/lib/security';
 import { invalidateCategoryCache } from '@/lib/siteSettings';
+import { invalidateHomeCache } from '@/lib/homeCache';
 
 export async function POST(request: Request) {
   try {
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     });
 
     invalidateCategoryCache();
+    invalidateHomeCache();
     return NextResponse.json({ category });
   } catch (error) {
     console.error('Admin create category error:', error);
@@ -92,6 +94,7 @@ export async function PATCH(request: Request) {
     });
 
     invalidateCategoryCache();
+    invalidateHomeCache();
     return NextResponse.json({ category: updated });
   } catch (error) {
     console.error('Admin update category error:', error);
@@ -118,6 +121,7 @@ export async function DELETE(request: Request) {
 
     await prisma.category.delete({ where: { id } });
     invalidateCategoryCache();
+    invalidateHomeCache();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Admin delete category error:', error);

@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
+import { getJwtSecretKey } from '@/lib/jwtSecret';
 
 const COOKIE_NAME = 'novaforum_session';
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'super-secret-forum-jwt-key-2026-modern-discourse'
-);
+const JWT_SECRET = getJwtSecretKey();
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -3,10 +3,9 @@ import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
+import { getJwtSecretKey } from './jwtSecret';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'super-secret-forum-jwt-key-2026-modern-discourse'
-);
+const JWT_SECRET = getJwtSecretKey();
 
 export const COOKIE_NAME = 'novaforum_session';
 export const OAUTH_STATE_COOKIE = 'novaforum_oauth_state';

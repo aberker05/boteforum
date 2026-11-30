@@ -12,6 +12,37 @@ const WINDOW_MS = 15 * 60 * 1000;
 
 const loginAttempts = new Map<string, RateLimitEntry>();
 const generalRateLimits = new Map<string, { count: number; resetAt: number }>();
+const PRUNE_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_SECURITY_MAP_ENTRIES = 2000;
+let lastPruneTimestamp = Date.now();
+
+function pruneSecurityMapsIfNeeded(now: number) {
+  const shouldPruneByTime = now - lastPruneTimestamp > PRUNE_INTERVAL_MS;
+  const shouldPruneBySize =
+    loginAttempts.size > MAX_SECURITY_MAP_ENTRIES ||
+    generalRateLimits.size > MAX_SECURITY_MAP_ENTRIES ||
+    userActionTimestamps.size > MAX_SECURITY_MAP_ENTRIES;
+
+  if (!shouldPruneByTime && !shouldPruneBySize) return;
+  lastPruneTimestamp = now;
+
+  for (const [k, v] of generalRateLimits.entries()) {
+    if (now > v.resetAt) generalRateLimits.delete(k);
+  }
+
+  for (const [k, v] of loginAttempts.entries()) {
+    const lockExpired = !v.lockedUntil || now > v.lockedUntil;
+    if (lockExpired && now - v.lastAttempt > WINDOW_MS) {
+      loginAttempts.delete(k);
+    }
+  }
+
+  for (const [k, ts] of userActionTimestamps.entries()) {
+    if (now - ts > 60_000) {
+      userActionTimestamps.delete(k);
+    }
+  }
+}
 
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
@@ -31,6 +62,7 @@ export function checkRateLimit(
   windowMs: number
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
+  pruneSecurityMapsIfNeeded(now);
   const existing = generalRateLimits.get(key);
 
   if (!existing || now > existing.resetAt) {
@@ -141,6 +173,7 @@ export function checkActionCooldown(
 ): { allowed: boolean; waitSeconds?: number } {
   const key = `${userId}:${actionType}`;
   const now = Date.now();
+  pruneSecurityMapsIfNeeded(now);
   const lastTime = userActionTimestamps.get(key);
 
   if (lastTime && now - lastTime < cooldownMs) {
