@@ -2,6 +2,31 @@
 
 import React, { useState } from 'react';
 
+const SAFE_AVATAR_DATA_REGEX =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i;
+const TRUSTED_AVATAR_HOSTS = new Set([
+  'lh3.googleusercontent.com',
+  'avatars.githubusercontent.com',
+]);
+
+function sanitizeAvatarImageUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 160000) return '';
+  if (SAFE_AVATAR_DATA_REGEX.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === 'https:' &&
+      TRUSTED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
+      return trimmed;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function parseAvatarValue(raw?: string): {
   color: string;
   imageUrl: string;
@@ -11,13 +36,13 @@ export function parseAvatarValue(raw?: string): {
   if (trimmed.includes('|')) {
     const [c, ...rest] = trimmed.split('|');
     const color = /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#6366f1';
-    const imageUrl = rest.join('|').trim();
+    const imageUrl = sanitizeAvatarImageUrl(rest.join('|'));
     return { color, imageUrl };
   }
   if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
     return { color: trimmed, imageUrl: '' };
   }
-  return { color: '#6366f1', imageUrl: trimmed };
+  return { color: '#6366f1', imageUrl: sanitizeAvatarImageUrl(trimmed) };
 }
 
 export function formatAvatarValue(color: string, imageUrl?: string): string {
@@ -89,6 +114,7 @@ export function UserAvatar({
         <img
           src={imageUrl}
           alt={name}
+          referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
           className="w-full h-full object-cover"
         />

@@ -56,18 +56,23 @@ function isSafeImageSrc(src?: string): boolean {
     lower.startsWith('javascript:') ||
     lower.startsWith('vbscript:') ||
     lower.startsWith('data:text/') ||
-    lower.startsWith('data:image/svg')
+    lower.startsWith('data:image/svg') ||
+    lower.startsWith('http://')
   ) {
     return false;
   }
   if (lower.startsWith('data:')) {
     return SAFE_RASTER_DATA_IMAGE_REGEX.test(trimmed);
   }
-  return (
-    lower.startsWith('http://') ||
-    lower.startsWith('https://') ||
-    lower.startsWith('/')
-  );
+  if (lower.startsWith('/')) {
+    return (
+      !lower.startsWith('//') &&
+      !lower.startsWith('/\\') &&
+      !lower.startsWith('/api/') &&
+      !lower.startsWith('/admin')
+    );
+  }
+  return lower.startsWith('https://');
 }
 
 function safeMarkdownUrlTransform(url: string, key: string): string {

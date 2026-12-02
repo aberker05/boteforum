@@ -208,6 +208,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 401 });
     }
 
+    const patchCooldown = checkActionCooldown(user.id, 'comment_patch', 800);
+    if (!patchCooldown.allowed) {
+      return NextResponse.json(
+        { error: 'Çok hızlı işlem yapıyorsunuz, lütfen kısa bir süre bekleyin.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const { commentId, action, content } = body;
 
@@ -249,35 +257,54 @@ export async function PATCH(request: Request) {
     if (action === 'toggleAccept' && (isThreadAuthor || isModerator)) {
       const newStatus = !comment.isAccepted;
 
-      // Daha önce kabul edilmiş başka bir çözüm varsa onun puanını (-25) geri düş
-      const previouslyAccepted = await prisma.comment.findMany({
-        where: { threadId: comment.threadId, isAccepted: true },
+      // Atomik durum geçişi: Eşzamanlı çift istek geldiğinde yalnızca ilk istek (count === 1) işlenir
+      const toggled = await prisma.comment.updateMany({
+        where: { id: comment.id, isAccepted: comment.isAccepted },
+        data: { isAccepted: newStatus },
       });
 
-      for (const prev of previouslyAccepted) {
-        if (prev.authorId !== comment.thread.authorId) {
+      if (toggled.count === 0) {
+        return NextResponse.json({ isAccepted: newStatus });
+      }
+
+      if (!newStatus) {
+        // Mevcut çözüm işareti kaldırıldı: puanı yalnızca 1 kez geri düş
+        if (comment.authorId !== comment.thread.authorId) {
           await prisma.user
             .update({
-              where: { id: prev.authorId },
+              where: { id: comment.authorId },
               data: { reputation: { increment: -25 } },
             })
             .catch(() => {});
-          invalidateUserCache(prev.authorId);
+          invalidateUserCache(comment.authorId);
+        }
+      } else {
+        // Aynı konudaki daha önce kabul edilmiş diğer çözümleri atomik olarak kaldır ve puanlarını geri düş
+        const otherAccepted = await prisma.comment.findMany({
+          where: {
+            threadId: comment.threadId,
+            isAccepted: true,
+            id: { not: comment.id },
+          },
+          select: { id: true, authorId: true },
+        });
+
+        for (const prev of otherAccepted) {
+          const cleared = await prisma.comment.updateMany({
+            where: { id: prev.id, isAccepted: true },
+            data: { isAccepted: false },
+          });
+          if (cleared.count > 0 && prev.authorId !== comment.thread.authorId) {
+            await prisma.user
+              .update({
+                where: { id: prev.authorId },
+                data: { reputation: { increment: -25 } },
+              })
+              .catch(() => {});
+            invalidateUserCache(prev.authorId);
+          }
         }
       }
-
-      if (newStatus) {
-        // Aynı konudaki diğer çözümleri kaldır
-        await prisma.comment.updateMany({
-          where: { threadId: comment.threadId },
-          data: { isAccepted: false },
-        });
-      }
-
-      await prisma.comment.update({
-        where: { id: comment.id },
-        data: { isAccepted: newStatus },
-      });
 
       await prisma.thread.update({
         where: { id: comment.threadId },

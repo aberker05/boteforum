@@ -4,6 +4,7 @@ import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
+  checkActionCooldown,
   validateContentLength,
   validateMarkdownContent,
   verifyRequestOrigin,
@@ -23,6 +24,14 @@ export async function PATCH(
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 401 });
+    }
+
+    const patchCooldown = checkActionCooldown(user.id, 'thread_patch', 800);
+    if (!patchCooldown.allowed) {
+      return NextResponse.json(
+        { error: 'Çok hızlı işlem yapıyorsunuz, lütfen kısa bir süre bekleyin.' },
+        { status: 429 }
+      );
     }
 
     const { slug } = await context.params;
@@ -59,20 +68,28 @@ export async function PATCH(
     if (action === 'toggleSolved' && (isAuthor || isModerator)) {
       const nextSolved = !thread.isSolved;
 
+      const toggledThread = await prisma.thread.updateMany({
+        where: { id: thread.id, isSolved: thread.isSolved },
+        data: { isSolved: nextSolved },
+      });
+
+      if (toggledThread.count === 0) {
+        return NextResponse.json({ thread: { ...thread, isSolved: nextSolved } });
+      }
+
       if (!nextSolved) {
         const previouslyAccepted = await prisma.comment.findMany({
           where: { threadId: thread.id, isAccepted: true },
           select: { id: true, authorId: true },
         });
 
-        await prisma.comment.updateMany({
-          where: { threadId: thread.id, isAccepted: true },
-          data: { isAccepted: false },
-        });
-
-        // Çözüm işareti kaldırıldığında daha önce verilen +25 çözüm puanını adil şekilde geri düş
+        // Çözüm işareti kaldırıldığında daha önce verilen +25 çözüm puanını atomik olarak 1 kez geri düş
         for (const prev of previouslyAccepted) {
-          if (prev.authorId !== thread.authorId) {
+          const cleared = await prisma.comment.updateMany({
+            where: { id: prev.id, isAccepted: true },
+            data: { isAccepted: false },
+          });
+          if (cleared.count > 0 && prev.authorId !== thread.authorId) {
             await prisma.user
               .update({
                 where: { id: prev.authorId },
@@ -84,12 +101,8 @@ export async function PATCH(
         }
       }
 
-      const updated = await prisma.thread.update({
-        where: { id: thread.id },
-        data: { isSolved: nextSolved },
-      });
       invalidateHomeCache();
-      return NextResponse.json({ thread: updated });
+      return NextResponse.json({ thread: { ...thread, isSolved: nextSolved } });
     }
 
     if (action === 'moveCategory' && (isAuthor || isModerator)) {
@@ -192,6 +205,14 @@ export async function DELETE(
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 401 });
+    }
+
+    const patchCooldown = checkActionCooldown(user.id, 'thread_patch', 800);
+    if (!patchCooldown.allowed) {
+      return NextResponse.json(
+        { error: 'Çok hızlı işlem yapıyorsunuz, lütfen kısa bir süre bekleyin.' },
+        { status: 429 }
+      );
     }
 
     const { slug } = await context.params;

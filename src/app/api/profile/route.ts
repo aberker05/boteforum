@@ -20,7 +20,27 @@ import {
   validatePasswordStrength,
   verifyRequestOrigin,
 } from '@/lib/security';
-import { isSafeLogoUrl } from '@/lib/siteSettings';
+const SAFE_AVATAR_DATA_IMAGE_REGEX =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i;
+const TRUSTED_AVATAR_HOSTS = new Set([
+  'lh3.googleusercontent.com',
+  'avatars.githubusercontent.com',
+]);
+
+function isSafeAvatarImageUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 150000) return false;
+  if (SAFE_AVATAR_DATA_IMAGE_REGEX.test(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === 'https:' &&
+      TRUSTED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
 
 function isValidAvatarPayload(raw: string): boolean {
   const trimmed = raw.trim();
@@ -29,9 +49,9 @@ function isValidAvatarPayload(raw: string): boolean {
   if (trimmed.includes('|')) {
     const [color, ...rest] = trimmed.split('|');
     const imgUrl = rest.join('|').trim();
-    return /^#[0-9a-fA-F]{6}$/.test(color) && isSafeLogoUrl(imgUrl);
+    return /^#[0-9a-fA-F]{6}$/.test(color) && isSafeAvatarImageUrl(imgUrl);
   }
-  return isSafeLogoUrl(trimmed);
+  return isSafeAvatarImageUrl(trimmed);
 }
 
 export async function PATCH(request: Request) {

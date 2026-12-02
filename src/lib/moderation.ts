@@ -60,13 +60,19 @@ export function checkContentModeration(text: string): {
     };
   }
 
-  // Güvenli base64 görsel verilerini kelime filtrelemesinden önce çıkar (base64 dizilimlerinin yanlışlıkla yasaklı kelime eşleşmesi üretmesini önler)
-  const textWithoutSafeImages = text.replace(
-    /data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=\s]+/gi,
-    ' '
-  );
+  // Güvenli base64 görsel ve kısa klip verilerini kelime filtrelemesinden önce çıkar
+  // (base64 dizilimlerinin yanlışlıkla yasaklı kelime eşleşmesi üretmesini önler)
+  const textWithoutSafeMedia = text
+    .replace(
+      /data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=\s]+/gi,
+      ' '
+    )
+    .replace(
+      /data:video\/(?:mp4|webm);base64,[a-zA-Z0-9+/=\s]+/gi,
+      ' '
+    );
 
-  const normalized = textWithoutSafeImages
+  const normalized = textWithoutSafeMedia
     .toLowerCase()
     .replace(/[\-.,!?;:()"'`~_*#\[\]{}/\\]/g, ' ');
 
