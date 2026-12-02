@@ -135,11 +135,11 @@ function InlineCodeCopy({ children }: { children: React.ReactNode }) {
     <code
       onClick={handleCopy}
       title="Kopyalamak için tıklayın"
-      className="inline-flex items-center gap-1 cursor-pointer hover:ring-1 hover:ring-indigo-500/40 transition-all"
+      className="inline-flex items-center gap-1 cursor-pointer hover:ring-1 hover:ring-[#10B981]/50 transition-all"
     >
       <span>{children}</span>
       {copied && (
-        <span className="text-[10px] font-sans font-bold text-emerald-500 ml-0.5">
+        <span className="text-[10px] font-sans font-bold text-[#10B981] ml-0.5">
           ✓
         </span>
       )}
@@ -266,7 +266,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
 
   return (
     <>
-      <div className={`markdown-body text-slate-700 dark:text-slate-200 ${className}`}>
+      <div className={`markdown-body text-[#E6EDF3] ${className}`}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           urlTransform={safeMarkdownUrlTransform}
@@ -336,7 +336,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                   <button
                     type="button"
                     onClick={() => setLightboxImage({ src: srcStr, alt: alt || 'Görsel' })}
-                    className="relative group inline-block max-w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 cursor-zoom-in"
+                    className="relative group inline-block max-w-full rounded-md overflow-hidden border border-[#232730] cursor-zoom-in"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -344,10 +344,10 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                       alt={alt || 'Forum görseli'}
                       loading="lazy"
                       referrerPolicy="no-referrer"
-                      className="max-h-96 w-auto object-contain rounded-xl transition-transform group-hover:scale-[1.01]"
+                      className="max-h-96 w-auto object-contain rounded-md transition-transform group-hover:scale-[1.01]"
                     />
-                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-black/70 text-white text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
-                      <Maximize2 className="w-3 h-3" />
+                    <span className="absolute bottom-2 right-2 px-2 py-1 rounded-sm bg-[#0D0F12]/85 border border-[#232730] text-[#E6EDF3] font-mono text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
+                      <Maximize2 className="w-3 h-3 text-[#10B981]" />
                       Büyüt
                     </span>
                   </button>

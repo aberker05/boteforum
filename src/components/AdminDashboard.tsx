@@ -780,17 +780,17 @@ export function AdminDashboard({
       {activeTab === 'branding' && (
         <form
           onSubmit={handleSaveSiteSettings}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
         >
           {/* Sol: Düzenleme Formu */}
-          <div className="lg:col-span-7 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-7 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div className="lg:col-span-7 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-[#232730] pb-4">
               <div>
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Palette className="w-5 h-5 text-indigo-500" />
+                <h2 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-[#10B981]" />
                   Site Kimliği, İsim ve Logo Özelleştirme
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#8B949E] mt-0.5">
                   Sitenizin üst menüde, tarayıcı sekmesinde ve alt bilgi (footer) alanında görünen adını ve logosunu buradan değiştirebilirsiniz.
                 </p>
               </div>
@@ -799,7 +799,7 @@ export function AdminDashboard({
             {/* 1. Site İsmi ve Slogan */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   Site Ana Adı (1. Kısım) *
                 </label>
                 <input
@@ -813,13 +813,13 @@ export function AdminDashboard({
                       siteNamePrimary: e.target.value,
                     })
                   }
-                  placeholder="Örn: Nova veya Tekno"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  placeholder="Örn: BÖTE veya Tekno"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   Vurgulu İsim (2. Kısım - Renkli)
                 </label>
                 <input
@@ -833,13 +833,13 @@ export function AdminDashboard({
                     })
                   }
                   placeholder="Örn: Forum, Hub, Meydan (boş bırakılabilir)"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                 Alt Başlık / Slogan (Logo Altında Görünür)
               </label>
               <input
@@ -853,25 +853,25 @@ export function AdminDashboard({
                   })
                 }
                 placeholder="Örn: Geliştirici & Teknoloji Forumu"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
               />
             </div>
 
             {/* 2. Logo Türü Seçimi */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <div className="space-y-3 pt-2 border-t border-[#232730]">
+              <label className="block text-xs font-mono font-semibold text-[#E6EDF3]">
                 Logo Türü Seçin
               </label>
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() =>
                     setSiteSettings({ ...siteSettings, logoType: 'icon' })
                   }
-                  className={`p-3 rounded-xl border text-xs font-bold text-center transition-all ${
+                  className={`p-2.5 rounded-md border text-xs font-mono font-semibold text-center transition-colors cursor-pointer ${
                     siteSettings.logoType === 'icon'
-                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]'
+                      : 'border-[#232730] bg-[#0D0F12] text-[#8B949E] hover:text-[#E6EDF3]'
                   }`}
                 >
                   Hazır İkon Logo
@@ -881,10 +881,10 @@ export function AdminDashboard({
                   onClick={() =>
                     setSiteSettings({ ...siteSettings, logoType: 'text' })
                   }
-                  className={`p-3 rounded-xl border text-xs font-bold text-center transition-all ${
+                  className={`p-2.5 rounded-md border text-xs font-mono font-semibold text-center transition-colors cursor-pointer ${
                     siteSettings.logoType === 'text'
-                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]'
+                      : 'border-[#232730] bg-[#0D0F12] text-[#8B949E] hover:text-[#E6EDF3]'
                   }`}
                 >
                   Harf / Monogram
@@ -894,10 +894,10 @@ export function AdminDashboard({
                   onClick={() =>
                     setSiteSettings({ ...siteSettings, logoType: 'image' })
                   }
-                  className={`p-3 rounded-xl border text-xs font-bold text-center transition-all ${
+                  className={`p-2.5 rounded-md border text-xs font-mono font-semibold text-center transition-colors cursor-pointer ${
                     siteSettings.logoType === 'image'
-                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]'
+                      : 'border-[#232730] bg-[#0D0F12] text-[#8B949E] hover:text-[#E6EDF3]'
                   }`}
                 >
                   Kendi Görselim (Resim)
@@ -906,8 +906,8 @@ export function AdminDashboard({
 
               {/* İkon Seçici */}
               {siteSettings.logoType === 'icon' && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-2">
-                  <span className="block text-[11px] font-semibold text-slate-500">
+                <div className="p-3.5 rounded-md bg-[#0D0F12] border border-[#232730] space-y-2">
+                  <span className="block text-[11px] font-mono font-semibold text-[#8B949E]">
                     Logo İkonu Seçin:
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -921,10 +921,10 @@ export function AdminDashboard({
                             logoIcon: item.name,
                           })
                         }
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                           siteSettings.logoIcon === item.name
-                            ? 'border-indigo-500 bg-indigo-600 text-white shadow-xs'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                            ? 'border-[#10B981] bg-[#10B981] text-[#0D0F12]'
+                            : 'border-[#232730] bg-[#15181E] text-[#8B949E] hover:text-[#E6EDF3]'
                         }`}
                       >
                         {renderBrandIcon(item.name, 'w-4 h-4')}
@@ -937,9 +937,9 @@ export function AdminDashboard({
 
               {/* Harf / Monogram Girişi */}
               {siteSettings.logoType === 'text' && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Logo Harfleri (1-3 Karakter, Örn: NF, TR, DEV)
+                <div className="p-3.5 rounded-md bg-[#0D0F12] border border-[#232730] space-y-1.5">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3]">
+                    Logo Harfleri (1-3 Karakter, Örn: BF, TR, DEV)
                   </label>
                   <input
                     type="text"
@@ -951,19 +951,19 @@ export function AdminDashboard({
                         logoText: e.target.value.toUpperCase(),
                       })
                     }
-                    placeholder="NF"
-                    className="w-32 px-3.5 py-2 rounded-xl text-sm font-black uppercase bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    placeholder="BF"
+                    className="w-32 px-3 py-2 rounded-md text-sm font-mono font-bold uppercase bg-[#15181E] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
               )}
 
               {/* Resim / Görsel Logo Yükleme veya URL */}
               {siteSettings.logoType === 'image' && (
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-3">
+                <div className="p-4 rounded-md bg-[#0D0F12] border border-[#232730] space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] cursor-pointer transition-colors">
                       <Upload className="w-4 h-4" />
-                      Bilgisayardan Logo Seç (.png, .svg, .jpg)
+                      Bilgisayardan Logo Seç (.png, .jpg, .webp)
                       <input
                         type="file"
                         accept="image/*"
@@ -977,7 +977,7 @@ export function AdminDashboard({
                         onClick={() =>
                           setSiteSettings({ ...siteSettings, logoImageUrl: '' })
                         }
-                        className="text-xs font-semibold text-rose-500 hover:underline"
+                        className="text-xs font-mono font-semibold text-rose-400 hover:underline cursor-pointer"
                       >
                         Görseli Kaldır
                       </button>
@@ -985,7 +985,7 @@ export function AdminDashboard({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    <label className="block text-[11px] font-mono font-semibold text-[#8B949E] mb-1">
                       veya doğrudan Logo Görsel URL&apos;si girin:
                     </label>
                     <input
@@ -1001,8 +1001,8 @@ export function AdminDashboard({
                           logoImageUrl: e.target.value,
                         })
                       }
-                      placeholder="Örn: /logo.png veya https://ornek.com/logo.svg"
-                      className="w-full px-3.5 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                      placeholder="Örn: /logo.png veya https://ornek.com/logo.png"
+                      className="w-full px-3 py-2 rounded-md text-xs font-mono bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                     />
                   </div>
                 </div>
@@ -1010,11 +1010,11 @@ export function AdminDashboard({
             </div>
 
             {/* 3. Marka ve Logo Ana Rengi */}
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <div className="space-y-2 pt-2 border-t border-[#232730]">
+              <label className="block text-xs font-mono font-semibold text-[#E6EDF3]">
                 Marka ve Vurgu Rengi
               </label>
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {COLORS.map((color) => (
                   <button
                     key={color}
@@ -1022,7 +1022,7 @@ export function AdminDashboard({
                     onClick={() =>
                       setSiteSettings({ ...siteSettings, brandColor: color })
                     }
-                    className="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-xs transition-transform hover:scale-105"
+                    className="w-8 h-8 rounded-md flex items-center justify-center text-white border border-[#232730] transition-transform hover:scale-105 cursor-pointer"
                     style={{ backgroundColor: color }}
                   >
                     {siteSettings.brandColor === color && (
@@ -1039,16 +1039,16 @@ export function AdminDashboard({
                       brandColor: e.target.value,
                     })
                   }
-                  className="w-9 h-9 rounded-xl cursor-pointer border border-slate-200 dark:border-slate-700 bg-transparent"
+                  className="w-9 h-9 rounded-md cursor-pointer border border-[#232730] bg-transparent"
                   title="Özel Renk Seç"
                 />
               </div>
             </div>
 
             {/* 4. Footer Açıklaması ve Telif Metni */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="space-y-3 pt-2 border-t border-[#232730]">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Alt Bilgi (Footer) Tanıtım Yazısı
                 </label>
                 <textarea
@@ -1061,12 +1061,12 @@ export function AdminDashboard({
                       footerDescription: e.target.value,
                     })
                   }
-                  className="w-full px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-xs bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Telif Hakkı (Copyright) Metni
                 </label>
                 <input
@@ -1079,7 +1079,7 @@ export function AdminDashboard({
                       copyrightText: e.target.value,
                     })
                   }
-                  className="w-full px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-xs bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
             </div>
@@ -1088,7 +1088,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setSiteSettings(DEFAULT_SITE_SETTINGS)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-mono font-semibold border border-[#232730] bg-[#0D0F12] text-[#8B949E] hover:text-[#E6EDF3] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Varsayılana Dön
@@ -1097,7 +1097,7 @@ export function AdminDashboard({
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-500/20 disabled:opacity-50 transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 {savingSettings ? 'Kaydediliyor...' : 'Site & Logo Ayarlarını Kaydet'}
@@ -1107,26 +1107,26 @@ export function AdminDashboard({
 
           {/* Sağ: Canlı Önizleme Kartı */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <div className="rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4">
+              <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#8B949E]">
                 Canlı Görünüm Önizlemesi (Üst Menü)
               </h3>
-              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b0f19] flex items-center justify-between">
+              <div className="p-4 rounded-md border border-[#232730] bg-[#0D0F12] flex items-center justify-between">
                 <BrandLogo settings={siteSettings} size="md" showTagline={true} />
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-indigo-500/10 text-indigo-500">
+                <span className="px-2 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
                   Navbar
                 </span>
               </div>
 
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 pt-2">
+              <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#8B949E] pt-2">
                 Alt Bilgi (Footer) Önizlemesi
               </h3>
-              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b0f19] space-y-2.5">
+              <div className="p-4 rounded-md border border-[#232730] bg-[#0D0F12] space-y-2.5">
                 <BrandLogo settings={siteSettings} size="sm" showTagline={false} />
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[#8B949E] leading-relaxed">
                   {siteSettings.footerDescription}
                 </p>
-                <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-200/60 dark:border-slate-800">
+                <p className="text-[11px] font-mono text-[#8B949E] pt-2 border-t border-[#232730]">
                   {siteSettings.copyrightText}
                 </p>
               </div>
@@ -1137,20 +1137,20 @@ export function AdminDashboard({
 
       {/* KULLANICI YÖNETİMİ SEKMESİ */}
       {activeTab === 'users' && (
-        <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
+        <div className="rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <h2 className="text-base font-bold text-[#E6EDF3]">
               Kayıtlı Kullanıcılar ve Yetkileri
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#8B949E] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="İsim, @kullanıcı veya e-posta ara..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full pl-9 pr-3 py-2 rounded-md text-xs font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
               <button
@@ -1159,7 +1159,7 @@ export function AdminDashboard({
                   setError('');
                   setNewUserOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Yeni Kullanıcı Ekle
@@ -1170,28 +1170,28 @@ export function AdminDashboard({
           {newUserOpen && (
             <form
               onSubmit={handleCreateUser}
-              className="rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 space-y-3"
+              className="rounded-md border border-[#10B981]/35 bg-[#0D0F12] p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#10B981]">
                   Yeni Kullanıcı Oluştur
                 </h3>
                 <button
                   type="button"
                   onClick={() => setNewUserOpen(false)}
-                  className="text-slate-400 hover:text-slate-600"
+                  className="text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5">
                 <input
                   type="text"
                   required
                   value={newDisplayName}
                   onChange={(e) => setNewDisplayName(e.target.value)}
                   placeholder="Ad Soyad"
-                  className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  className="px-3 py-2 rounded-md text-xs bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
                 <input
                   type="text"
@@ -1199,7 +1199,7 @@ export function AdminDashboard({
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
                   placeholder="kullanici_adi"
-                  className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  className="px-3 py-2 rounded-md text-xs font-mono bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
                 <input
                   type="email"
@@ -1207,22 +1207,22 @@ export function AdminDashboard({
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="eposta@ornek.com"
-                  className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  className="px-3 py-2 rounded-md text-xs font-mono bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Şifre (min 6 krk)"
-                  className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  placeholder="Şifre (min 8 krk)"
+                  className="px-3 py-2 rounded-md text-xs font-mono bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
                 <div className="flex gap-2">
                   <select
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
-                    className="flex-1 px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="flex-1 px-2.5 py-2 rounded-md text-xs font-mono font-semibold bg-[#15181E] border border-[#232730] text-[#E6EDF3]"
                   >
                     <option value="MEMBER">ÜYE</option>
                     <option value="MODERATOR">MOD</option>
@@ -1231,7 +1231,7 @@ export function AdminDashboard({
                   <button
                     type="submit"
                     disabled={savingUser}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white"
+                    className="px-3.5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] cursor-pointer"
                   >
                     {savingUser ? '...' : 'Ekle'}
                   </button>
@@ -1243,7 +1243,7 @@ export function AdminDashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase text-slate-400">
+                <tr className="border-b border-[#232730] text-[11px] font-mono font-semibold uppercase text-[#8B949E]">
                   <th className="py-3 px-3">Kullanıcı</th>
                   <th className="py-3 px-3">E-posta</th>
                   <th className="py-3 px-3">İstatistik</th>
@@ -1251,15 +1251,15 @@ export function AdminDashboard({
                   <th className="py-3 px-3 text-right">İşlem</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
+              <tbody className="divide-y divide-[#232730] text-sm">
                 {filteredUsers.map((u) => {
                   const isSelf = u.id === currentAdminId;
                   const isBanned = u.role === 'BANNED';
                   return (
                     <tr
                       key={u.id}
-                      className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/30 ${
-                        isBanned ? 'bg-rose-50/30 dark:bg-rose-950/15' : ''
+                      className={`hover:bg-[#0D0F12]/60 ${
+                        isBanned ? 'bg-rose-500/5' : ''
                       }`}
                     >
                       <td className="py-3.5 px-3">
@@ -1270,40 +1270,40 @@ export function AdminDashboard({
                           <UserAvatar
                             name={u.displayName}
                             avatar={u.avatarColor}
-                            className={`w-8 h-8 rounded-xl text-xs ${
+                            className={`w-8 h-8 rounded-md text-xs border border-[#232730] ${
                               isBanned ? 'opacity-60 grayscale' : ''
                             }`}
                           />
                           <div>
-                            <p className="font-semibold text-slate-900 dark:text-white group-hover:text-indigo-500 transition-colors flex items-center gap-1.5 flex-wrap">
-                              <span className={isBanned ? 'line-through text-slate-400' : ''}>
+                            <p className="font-semibold text-[#E6EDF3] group-hover:text-[#10B981] transition-colors flex items-center gap-1.5 flex-wrap">
+                              <span className={isBanned ? 'line-through text-[#8B949E]' : ''}>
                                 {u.displayName}
                               </span>
                               {isSelf && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-500">
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
                                   Siz
                                 </span>
                               )}
                               {isBanned && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold">
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-rose-500/15 text-rose-400 border border-rose-500/30 font-semibold">
                                   ASKIYA ALINDI
                                 </span>
                               )}
                             </p>
-                            <p className="text-xs text-slate-400">@{u.username}</p>
+                            <p className="text-xs font-mono text-[#8B949E]">@{u.username}</p>
                           </div>
                         </Link>
                       </td>
-                      <td className="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-400">
+                      <td className="py-3.5 px-3 text-xs font-mono text-[#8B949E]">
                         {u.email}
                       </td>
-                      <td className="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-400">
-                        <div className="flex items-center gap-3">
+                      <td className="py-3.5 px-3 text-xs font-mono text-[#8B949E]">
+                        <div className="flex items-center gap-2.5">
                           <span>{u._count.threads} konu</span>
                           <span>•</span>
                           <span>{u._count.comments} yorum</span>
                           <span>•</span>
-                          <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-[#F59E0B]">
                             <Award className="w-3.5 h-3.5" /> {u.reputation}p
                           </span>
                         </div>
@@ -1313,10 +1313,10 @@ export function AdminDashboard({
                           disabled={isSelf || loadingId === u.id}
                           value={u.role}
                           onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border disabled:opacity-50 ${
+                          className={`px-2.5 py-1.5 rounded-md text-xs font-mono font-semibold border disabled:opacity-50 ${
                             isBanned
-                              ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
-                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                              ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                              : 'bg-[#0D0F12] border-[#232730] text-[#E6EDF3]'
                           }`}
                         >
                           <option value="MEMBER">ÜYE (MEMBER)</option>
@@ -1334,10 +1334,10 @@ export function AdminDashboard({
                               onClick={() =>
                                 handleRoleChange(u.id, isBanned ? 'MEMBER' : 'BANNED')
                               }
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
                                 isBanned
-                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25'
-                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 hover:bg-amber-500/25'
+                                  ? 'bg-[#10B981]/15 border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25'
+                                  : 'bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#F59E0B] hover:bg-[#F59E0B]/25'
                               }`}
                               title={
                                 isBanned
@@ -1362,7 +1362,7 @@ export function AdminDashboard({
                               type="button"
                               disabled={loadingId === u.id}
                               onClick={() => handleDeleteUser(u.id, u.username)}
-                              className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                              className="p-2 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#0D0F12] transition-colors cursor-pointer"
                               title="Kullanıcıyı Kalıcı Olarak Sil"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1381,22 +1381,22 @@ export function AdminDashboard({
 
       {/* KATEGORİ YÖNETİMİ SEKMESİ */}
       {activeTab === 'categories' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Sol: Yeni Kategori / Düzenleme Formu */}
           <form
             onSubmit={handleCategorySubmit}
-            className="lg:col-span-5 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4"
+            className="lg:col-span-5 rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#E6EDF3] flex items-center gap-2">
                 {editingCategory ? (
                   <>
-                    <Edit2 className="w-4 h-4 text-indigo-500" />
+                    <Edit2 className="w-4 h-4 text-[#10B981]" />
                     Kategoriyi Düzenle
                   </>
                 ) : (
                   <>
-                    <Plus className="w-4 h-4 text-indigo-500" />
+                    <Plus className="w-4 h-4 text-[#10B981]" />
                     Yeni Kategori Ekle
                   </>
                 )}
@@ -1405,7 +1405,7 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={resetCategoryForm}
-                  className="text-xs text-slate-400 hover:text-slate-600 inline-flex items-center gap-1"
+                  className="text-xs font-mono text-[#8B949E] hover:text-[#E6EDF3] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" /> İptal
                 </button>
@@ -1413,7 +1413,7 @@ export function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                 Kategori Adı
               </label>
               <input
@@ -1422,12 +1422,12 @@ export function AdminDashboard({
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="Örn: Siber Güvenlik & DevOps"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                 Açıklama
               </label>
               <textarea
@@ -1436,30 +1436,30 @@ export function AdminDashboard({
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="Kategori içeriği hakkında kısa açıklama..."
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3]">
                   İkon Seçimi ({CATEGORY_ICON_OPTIONS.length} İkon)
                 </label>
-                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                <span className="text-[11px] font-mono font-semibold text-[#10B981]">
                   {CATEGORY_ICON_OPTIONS.find((i) => i.name === catIcon)?.label || catIcon}
                 </span>
               </div>
-              <div className="grid grid-cols-7 sm:grid-cols-8 gap-1.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-7 sm:grid-cols-8 gap-1.5 p-2.5 rounded-md bg-[#0D0F12] border border-[#232730] max-h-48 overflow-y-auto custom-scrollbar">
                 {CATEGORY_ICON_OPTIONS.map((item) => (
                   <button
                     key={item.name}
                     type="button"
                     title={`${item.label} (${item.group})`}
                     onClick={() => setCatIcon(item.name)}
-                    className={`h-9 rounded-xl flex items-center justify-center border transition-all cursor-pointer ${
+                    className={`h-9 rounded-md flex items-center justify-center border transition-colors cursor-pointer ${
                       catIcon === item.name
-                        ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm scale-105'
-                        : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+                        ? 'border-[#10B981] bg-[#10B981] text-[#0D0F12]'
+                        : 'border-[#232730] bg-[#15181E] text-[#8B949E] hover:border-[#10B981]/50 hover:text-[#E6EDF3]'
                     }`}
                   >
                     <CategoryIcon name={item.name} className="w-4 h-4" />
@@ -1470,7 +1470,7 @@ export function AdminDashboard({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1.5">
                   Kategori Rengi ({RICH_COLOR_PALETTE.length} Hazır Ton + Özel Renk Seçici)
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1480,7 +1480,7 @@ export function AdminDashboard({
                       type="button"
                       title={c.label}
                       onClick={() => setCatColor(c.hex)}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-white transition-transform hover:scale-110 cursor-pointer shadow-2xs"
+                      className="w-7 h-7 rounded-md flex items-center justify-center text-white border border-[#232730] transition-transform hover:scale-105 cursor-pointer"
                       style={{ backgroundColor: c.hex }}
                     >
                       {catColor.toLowerCase() === c.hex.toLowerCase() && (
@@ -1492,21 +1492,21 @@ export function AdminDashboard({
                     type="color"
                     value={catColor}
                     onChange={(e) => setCatColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg cursor-pointer border border-slate-200 dark:border-slate-700 bg-transparent"
+                    className="w-8 h-8 rounded-md cursor-pointer border border-[#232730] bg-transparent"
                     title="Özel Renk Seç"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Sıralama (Order)
                 </label>
                 <input
                   type="number"
                   value={catOrder}
                   onChange={(e) => setCatOrder(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
             </div>
@@ -1514,7 +1514,7 @@ export function AdminDashboard({
             <button
               type="submit"
               disabled={savingCat}
-              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm disabled:opacity-50"
+              className="w-full py-2.5 rounded-md text-xs sm:text-sm font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
             >
               {savingCat
                 ? 'Kaydediliyor...'
@@ -1525,33 +1525,33 @@ export function AdminDashboard({
           </form>
 
           {/* Sağ: Mevcut Kategoriler Listesi */}
-          <div className="lg:col-span-7 space-y-3">
+          <div className="lg:col-span-7 space-y-2.5">
             {categories.map((cat) => (
               <div
                 key={cat.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-4 flex items-center justify-between gap-4"
+                className="rounded-md border border-[#232730] bg-[#15181E] p-4 flex items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3.5">
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${cat.color}20` }}
+                    className="w-9 h-9 rounded-md flex items-center justify-center shrink-0 bg-[#0D0F12] border border-[#232730]"
+                    style={{ color: cat.color }}
                   >
                     <CategoryIcon
                       name={cat.icon}
-                      className="w-5 h-5"
+                      className="w-4 h-4"
                       color={cat.color}
                     />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h4 className="text-sm font-bold text-[#E6EDF3]">
                         {cat.name}
                       </h4>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-[#0D0F12] border border-[#232730] text-[#8B949E]">
                         {cat._count.threads} konu
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-[#8B949E] mt-0.5">
                       {cat.description}
                     </p>
                   </div>
@@ -1561,7 +1561,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => startEditCategory(cat)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                    className="p-2 rounded-md text-[#8B949E] hover:text-[#10B981] hover:bg-[#0D0F12] transition-colors cursor-pointer"
                     title="Düzenle"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -1570,7 +1570,7 @@ export function AdminDashboard({
                     type="button"
                     disabled={loadingId === cat.id}
                     onClick={() => handleDeleteCategory(cat)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                    className="p-2 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#0D0F12] transition-colors cursor-pointer"
                     title="Sil"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1584,26 +1584,26 @@ export function AdminDashboard({
 
       {/* RAPORLANAN İÇERİKLER SEKMESİ */}
       {activeTab === 'reports' && (
-        <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
+        <div className="rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <AlertOctagon className="w-5 h-5 text-rose-500" />
+              <h2 className="text-base font-bold text-[#E6EDF3] flex items-center gap-2">
+                <AlertOctagon className="w-4 h-4 text-rose-400" />
                 Kullanıcı Şikayetleri ve Raporlanan İçerikler
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#8B949E] mt-0.5">
                 Topluluk üyeleri tarafından bildirilen konu ve yorumları inceleyip tek tıkla işlem yapabilirsiniz.
               </p>
             </div>
           </div>
 
           {reports.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <div className="rounded-md border border-[#232730] bg-[#0D0F12] p-10 text-center space-y-2">
+              <CheckCircle2 className="w-7 h-7 text-[#10B981] mx-auto" />
+              <p className="text-sm font-semibold text-[#E6EDF3]">
                 Şu anda raporlanmış herhangi bir içerik bulunmuyor.
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#8B949E]">
                 Kullanıcılar konu veya yorumlardaki &quot;Rapor Et&quot; butonunu kullandığında burada listelenir.
               </p>
             </div>
@@ -1614,31 +1614,31 @@ export function AdminDashboard({
                 return (
                   <div
                     key={report.id}
-                    className={`rounded-2xl border p-4 sm:p-5 transition-all ${
+                    className={`rounded-md border p-4 sm:p-5 transition-colors ${
                       isPending
-                        ? 'border-rose-300 dark:border-rose-900/70 bg-rose-50/30 dark:bg-rose-950/15'
-                        : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 opacity-75'
+                        ? 'border-rose-500/45 bg-rose-500/5'
+                        : 'border-[#232730] bg-[#0D0F12] opacity-80'
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 font-mono">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold uppercase border ${
                             report.targetType === 'THREAD'
-                              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
-                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              ? 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30'
+                              : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30'
                           }`}
                         >
                           {report.targetType === 'THREAD' ? 'KONU ŞİKAYETİ' : 'YORUM ŞİKAYETİ'}
                         </span>
 
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold border ${
                             report.status === 'PENDING'
-                              ? 'bg-rose-500 text-white'
+                              ? 'bg-rose-500/20 text-rose-400 border-rose-500/40'
                               : report.status === 'RESOLVED'
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                              ? 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30'
+                              : 'bg-[#15181E] text-[#8B949E] border-[#232730]'
                           }`}
                         >
                           {report.status === 'PENDING'
@@ -1648,38 +1648,38 @@ export function AdminDashboard({
                             : 'Yoksayıldı'}
                         </span>
 
-                        <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        <span className="text-xs font-sans font-semibold text-rose-400">
                           Sebep: {report.reason}
                         </span>
                       </div>
 
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-[#8B949E]">
                         {formatRelativeTime(report.createdAt)}
                       </span>
                     </div>
 
                     {/* Raporlanan İçerik Özeti */}
-                    <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 mb-3">
-                      <p className="text-xs font-bold text-slate-400 uppercase mb-1">
+                    <div className="rounded-md bg-[#15181E] border border-[#232730] p-3.5 mb-3">
+                      <p className="text-[11px] font-mono font-semibold text-[#8B949E] uppercase mb-1">
                         Raporlanan İçerik Önizlemesi:
                       </p>
-                      <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 line-clamp-3">
+                      <p className="text-xs sm:text-sm text-[#E6EDF3] line-clamp-3">
                         {report.targetPreview}
                       </p>
                     </div>
 
                     {report.details && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 mb-3 bg-slate-100/80 dark:bg-slate-800/60 px-3 py-2 rounded-xl">
-                        <strong className="font-semibold">Raporlayan Notu:</strong> {report.details}
+                      <p className="text-xs text-[#E6EDF3] mb-3 bg-[#15181E] border border-[#232730] px-3 py-2 rounded-md">
+                        <strong className="font-semibold text-[#F59E0B]">Raporlayan Notu:</strong> {report.details}
                       </p>
                     )}
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
-                      <div className="text-xs text-slate-500">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-[#232730]">
+                      <div className="text-xs text-[#8B949E]">
                         Bildiren Üye:{' '}
                         <Link
                           href={`/kullanici/${report.reporterUsername}`}
-                          className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          className="font-mono font-semibold text-[#10B981] hover:underline"
                         >
                           {report.reporterDisplayName} (@{report.reporterUsername})
                         </Link>
@@ -1689,9 +1689,9 @@ export function AdminDashboard({
                         {report.threadSlug && (
                           <Link
                             href={`/konu/${report.threadSlug}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[#232730] bg-[#15181E] text-[#E6EDF3] hover:border-[#10B981]/50 transition-colors"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-3.5 h-3.5 text-[#10B981]" />
                             Konuya Git
                           </Link>
                         )}
@@ -1702,7 +1702,7 @@ export function AdminDashboard({
                               type="button"
                               disabled={loadingId === report.id}
                               onClick={() => handleReportAction(report.id, 'dismiss')}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] transition-colors cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
                               Sorun Yok (Yoksay)
@@ -1712,7 +1712,7 @@ export function AdminDashboard({
                               type="button"
                               disabled={loadingId === report.id}
                               onClick={() => handleReportAction(report.id, 'deleteContent')}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               İçeriği Sil ve Çöz
@@ -1724,7 +1724,7 @@ export function AdminDashboard({
                           type="button"
                           disabled={loadingId === report.id}
                           onClick={() => handleDeleteReportRecord(report.id)}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                          className="p-1.5 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#15181E] transition-colors cursor-pointer"
                           title="Rapor Kaydını Sil"
                         >
                           <X className="w-4 h-4" />
@@ -1741,20 +1741,20 @@ export function AdminDashboard({
 
       {/* DESTEK, TALEP & ŞİKAYET MERKEZİ SEKMESİ */}
       {activeTab === 'support' && (
-        <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
+        <div className="rounded-md border border-[#232730] bg-[#15181E] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-emerald-500" />
+              <h2 className="text-base font-bold text-[#E6EDF3] flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#10B981]" />
                 Kullanıcı Destek, Talep ve Şikayet Bildirimleri
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#8B949E] mt-0.5">
                 Üyelerin `/destek` sayfasından gönderdiği teknik destek, özellik/kategori önerisi ve şikayetleri yanıtlayıp durumunu güncelleyebilirsiniz.
               </p>
             </div>
             <Link
               href="/destek"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/35 hover:bg-[#10B981]/25 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Destek Sayfasını Gör
@@ -1762,14 +1762,14 @@ export function AdminDashboard({
           </div>
 
           {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <div className="rounded-md border border-[#232730] bg-[#0D0F12] p-10 text-center space-y-2">
+              <CheckCircle2 className="w-7 h-7 text-[#10B981] mx-auto" />
+              <p className="text-sm font-semibold text-[#E6EDF3]">
                 Şu anda gönderilmiş herhangi bir destek veya talep bildirimi bulunmuyor.
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {tickets.map((t) => {
                 const catInfo =
                   SUPPORT_CATEGORIES.find((c) => c.id === t.category) ||
@@ -1781,44 +1781,41 @@ export function AdminDashboard({
                 return (
                   <div
                     key={t.id}
-                    className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-all ${
+                    className={`rounded-md border p-4 sm:p-5 space-y-3.5 transition-colors ${
                       t.status === 'OPEN'
-                        ? 'border-amber-400/60 dark:border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/10'
-                        : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/50'
+                        ? 'border-[#F59E0B]/45 bg-[#F59E0B]/5'
+                        : 'border-[#232730] bg-[#0D0F12]'
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                          style={{
-                            backgroundColor: `${catInfo.color}20`,
-                            color: catInfo.color,
-                          }}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-[#15181E] border border-[#232730]"
+                          style={{ color: catInfo.color }}
                         >
                           <CategoryIcon
                             name={catInfo.icon}
-                            className="w-3.5 h-3.5"
+                            className="w-3 h-3"
                             color={catInfo.color}
                           />
                           {catInfo.label}
                         </span>
 
                         {t.priority === 'HIGH' && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/40">
                             ⚡ ACİL
                           </span>
                         )}
 
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold border ${
                             t.status === 'OPEN'
-                              ? 'bg-amber-500 text-slate-950'
+                              ? 'bg-[#F59E0B]/20 text-[#F59E0B] border-[#F59E0B]/40'
                               : t.status === 'ANSWERED'
-                              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                              ? 'bg-[#3B82F6]/15 text-[#60A5FA] border-[#3B82F6]/35'
                               : t.status === 'RESOLVED'
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                              ? 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/35'
+                              : 'bg-[#15181E] text-[#8B949E] border-[#232730]'
                           }`}
                         >
                           {t.status === 'OPEN'
@@ -1831,13 +1828,13 @@ export function AdminDashboard({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs text-slate-400">
+                      <div className="flex items-center gap-2 text-xs text-[#8B949E]">
                         <span>{formatRelativeTime(t.createdAt)}</span>
                         <button
                           type="button"
                           onClick={() => handleDeleteTicketRecord(t.id)}
                           title="Talebi Kalıcı Olarak Sil"
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#15181E] transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1845,30 +1842,30 @@ export function AdminDashboard({
                     </div>
 
                     {/* Gönderen Üye Bilgisi */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#8B949E]">
                       <span>Gönderen:</span>
                       <Link
                         href={`/kullanici/${t.userUsername}`}
-                        className="inline-flex items-center gap-1.5 font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#10B981] hover:underline"
                       >
                         <UserAvatar
                           name={t.userDisplayName || 'Üye'}
-                          avatar={t.userAvatarColor || '#6366f1'}
-                          className="w-5 h-5 rounded-md text-[10px]"
+                          avatar={t.userAvatarColor || '#10B981'}
+                          className="w-5 h-5 rounded-sm text-[10px]"
                         />
                         {t.userDisplayName} (@{t.userUsername})
                       </Link>
                       {t.userEmail && (
-                        <span className="text-slate-400">• {t.userEmail}</span>
+                        <span className="font-mono text-[#8B949E]">• {t.userEmail}</span>
                       )}
                     </div>
 
                     {/* Talep Başlığı ve Mesajı */}
-                    <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-1.5">
-                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    <div className="rounded-md bg-[#15181E] border border-[#232730] p-3.5 space-y-1.5">
+                      <h4 className="text-sm font-bold text-[#E6EDF3]">
                         {t.subject}
                       </h4>
-                      <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#8B949E] whitespace-pre-wrap leading-relaxed">
                         {t.message}
                       </p>
                     </div>
@@ -1885,7 +1882,7 @@ export function AdminDashboard({
                           }))
                         }
                         placeholder="Kullanıcıya iletilecek resmi yönetim yanıtınızı buraya yazın..."
-                        className="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                        className="w-full px-3 py-2 rounded-md text-xs sm:text-sm bg-[#15181E] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1895,10 +1892,10 @@ export function AdminDashboard({
                             onClick={() =>
                               handleUpdateTicket(t.id, 'ANSWERED', draftVal)
                             }
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] transition-colors cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Yanıtı Kaydet & Bildir
+                            Yanıtı Kaydet &amp; Bildir
                           </button>
 
                           <button
@@ -1910,19 +1907,19 @@ export function AdminDashboard({
                                 draftVal || t.adminReply
                               )
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Çözüldü İşaretle
                           </button>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 font-mono">
                           {t.status !== 'OPEN' && (
                             <button
                               type="button"
                               onClick={() => handleUpdateTicket(t.id, 'OPEN')}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#F59E0B] hover:bg-[#F59E0B]/25 transition-colors cursor-pointer"
                             >
                               Tekrar Aç
                             </button>
@@ -1931,7 +1928,7 @@ export function AdminDashboard({
                             <button
                               type="button"
                               onClick={() => handleUpdateTicket(t.id, 'CLOSED')}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] transition-colors cursor-pointer"
                             >
                               Kapat
                             </button>

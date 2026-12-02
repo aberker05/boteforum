@@ -757,62 +757,59 @@ export function AdminContentManager({
 
       {/* 1. FORUM KONULARI LİSTESİ */}
       {subTab === 'threads' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredThreads.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="p-8 text-center text-xs text-[#8B949E] border border-[#232730] bg-[#0D0F12] rounded-md">
               Eşleşen konu bulunamadı.
             </div>
           ) : (
             filteredThreads.map((t) => (
               <div
                 key={t.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-500/30 transition-all"
+                className="rounded-md border border-[#232730] bg-[#0D0F12] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#10B981]/40 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-bold"
-                      style={{
-                        backgroundColor: `${t.category.color}18`,
-                        color: t.category.color,
-                      }}
+                      className="px-2 py-0.5 rounded-sm font-mono text-[11px] font-semibold bg-[#15181E] border border-[#232730]"
+                      style={{ color: t.category.color }}
                     >
                       {t.category.name}
                     </span>
                     {t.isPinned && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35">
                         SABİT
                       </span>
                     )}
                     {t.isSolved && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                      <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/35">
                         ÇÖZÜLDÜ
                       </span>
                     )}
                     {t.isLocked && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                      <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/35">
                         KİLİTLİ
                       </span>
                     )}
                     <Link
                       href={`/konu/${t.slug}`}
-                      className="text-sm font-bold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 truncate"
+                      className="text-sm font-bold text-[#E6EDF3] hover:text-[#10B981] truncate"
                     >
                       {t.title}
                     </Link>
                   </div>
 
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                  <p className="text-xs text-[#8B949E] line-clamp-2">
                     {t.content
                       .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
                       .replace(/[#>*_`~-]/g, '')
                       .slice(0, 180)}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono text-[#8B949E]">
                     <span>
                       Yazar:{' '}
-                      <strong className="text-slate-600 dark:text-slate-300">
+                      <strong className="text-[#E6EDF3]">
                         @{t.author.username}
                       </strong>
                     </span>
@@ -830,10 +827,10 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === t.id}
                     onClick={() => handleThreadQuickAction(t, 'togglePin')}
-                    className={`p-2 rounded-xl border text-xs transition-colors ${
+                    className={`p-2 rounded-md border text-xs transition-colors cursor-pointer ${
                       t.isPinned
-                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                        ? 'border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#F59E0B]'
+                        : 'border-[#232730] bg-[#15181E] text-[#8B949E] hover:text-[#E6EDF3]'
                     }`}
                     title={t.isPinned ? 'Sabitlemeyi Kaldır' : 'Sabitle'}
                   >
@@ -844,10 +841,10 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === t.id}
                     onClick={() => handleThreadQuickAction(t, 'toggleLock')}
-                    className={`p-2 rounded-xl border text-xs transition-colors ${
+                    className={`p-2 rounded-md border text-xs transition-colors cursor-pointer ${
                       t.isLocked
-                        ? 'border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                        ? 'border-rose-500/45 bg-rose-500/15 text-rose-400'
+                        : 'border-[#232730] bg-[#15181E] text-[#8B949E] hover:text-[#E6EDF3]'
                     }`}
                     title={t.isLocked ? 'Kilidi Aç' : 'Kilitle'}
                   >
@@ -858,10 +855,10 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === t.id}
                     onClick={() => handleThreadQuickAction(t, 'toggleSolved')}
-                    className={`p-2 rounded-xl border text-xs transition-colors ${
+                    className={`p-2 rounded-md border text-xs transition-colors cursor-pointer ${
                       t.isSolved
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                        ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#10B981]'
+                        : 'border-[#232730] bg-[#15181E] text-[#8B949E] hover:text-[#E6EDF3]'
                     }`}
                     title={
                       t.isSolved ? 'Çözüldü İşaretini Kaldır' : 'Çözüldü İşaretle'
@@ -873,7 +870,7 @@ export function AdminContentManager({
                   <button
                     type="button"
                     onClick={() => openEditThread(t)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     Düzenle
@@ -883,7 +880,7 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === t.id}
                     onClick={() => handleDeleteThread(t)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-500/15 border border-rose-500/35 text-rose-400 hover:bg-rose-500/25 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Sil
@@ -897,49 +894,49 @@ export function AdminContentManager({
 
       {/* 2. FORUM YORUMLARI LİSTESİ */}
       {subTab === 'comments' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredComments.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="p-8 text-center text-xs text-[#8B949E] border border-[#232730] bg-[#0D0F12] rounded-md">
               Eşleşen yorum bulunamadı.
             </div>
           ) : (
             filteredComments.map((c) => (
               <div
                 key={c.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-500/30 transition-all"
+                className="rounded-md border border-[#232730] bg-[#0D0F12] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#10B981]/40 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold text-slate-900 dark:text-white">
+                    <span className="font-bold text-[#E6EDF3]">
                       {c.author.displayName} (@{c.author.username})
                     </span>
-                    <span className="text-slate-400">•</span>
+                    <span className="text-[#8B949E]">•</span>
                     <Link
                       href={`/konu/${c.thread.slug}#yorum-${c.id}`}
-                      className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline truncate max-w-md"
+                      className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:underline truncate max-w-md"
                     >
                       {c.thread.title}
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </Link>
                     {c.isAccepted && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                      <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/35">
                         ÇÖZÜM
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 line-clamp-2">
+                  <p className="text-xs sm:text-sm text-[#8B949E] line-clamp-2">
                     {c.content
                       .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
                       .replace(/[#>*_`~-]/g, '')}
                   </p>
 
-                  <span className="text-[11px] text-slate-400 block">
+                  <span className="text-[11px] font-mono text-[#8B949E] block">
                     {formatRelativeTime(c.createdAt)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -951,7 +948,7 @@ export function AdminContentManager({
                       });
                       setCContent(c.content);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     Düzenle
@@ -961,7 +958,7 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === c.id}
                     onClick={() => handleDeleteForumComment(c.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-500/15 border border-rose-500/35 text-rose-400 hover:bg-rose-500/25 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Sil
@@ -975,46 +972,43 @@ export function AdminContentManager({
 
       {/* 3. TEKNOLOJİ GÜNDEMİ HABERLERİ LİSTESİ */}
       {subTab === 'news' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredNews.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="p-8 text-center text-xs text-[#8B949E] border border-[#232730] bg-[#0D0F12] rounded-md">
               Eşleşen teknoloji haberi bulunamadı.
             </div>
           ) : (
             filteredNews.map((n) => (
               <div
                 key={n.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-500/30 transition-all"
+                className="rounded-md border border-[#232730] bg-[#0D0F12] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#10B981]/40 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-bold"
-                      style={{
-                        backgroundColor: `${n.badgeColor}18`,
-                        color: n.badgeColor,
-                      }}
+                      className="px-2 py-0.5 rounded-sm font-mono text-[11px] font-semibold bg-[#15181E] border border-[#232730]"
+                      style={{ color: n.badgeColor }}
                     >
                       {n.category}
                     </span>
                     {Number(n.isFeatured) === 1 && (
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35">
                         MANŞET
                       </span>
                     )}
                     <Link
                       href={`/haberler/${n.slug}`}
-                      className="text-sm font-bold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 truncate"
+                      className="text-sm font-bold text-[#E6EDF3] hover:text-[#10B981] truncate"
                     >
                       {n.title}
                     </Link>
                   </div>
 
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                  <p className="text-xs text-[#8B949E] line-clamp-2">
                     {n.summary}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono text-[#8B949E]">
                     <span>Kaynak: {n.source}</span>
                     <span>•</span>
                     <span>{formatRelativeTime(n.createdAt)}</span>
@@ -1023,11 +1017,11 @@ export function AdminContentManager({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => openEditNews(n)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     Düzenle
@@ -1037,7 +1031,7 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === n.id}
                     onClick={() => handleDeleteNews(n)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-500/15 border border-rose-500/35 text-rose-400 hover:bg-rose-500/25 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Sil
@@ -1051,42 +1045,42 @@ export function AdminContentManager({
 
       {/* 4. TEKNOLOJİ HABERİ YORUMLARI LİSTESİ */}
       {subTab === 'newsComments' && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredNewsComments.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div className="p-8 text-center text-xs text-[#8B949E] border border-[#232730] bg-[#0D0F12] rounded-md">
               Eşleşen haber yorumu bulunamadı.
             </div>
           ) : (
             filteredNewsComments.map((nc) => (
               <div
                 key={nc.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-indigo-500/30 transition-all"
+                className="rounded-md border border-[#232730] bg-[#0D0F12] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#10B981]/40 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold text-slate-900 dark:text-white">
+                    <span className="font-bold text-[#E6EDF3]">
                       {nc.author.displayName} (@{nc.author.username})
                     </span>
-                    <span className="text-slate-400">•</span>
+                    <span className="text-[#8B949E]">•</span>
                     <Link
                       href={`/haberler/${nc.newsSlug}#tartisma`}
-                      className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline truncate max-w-md"
+                      className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:underline truncate max-w-md"
                     >
                       {nc.newsTitle}
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </Link>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 line-clamp-2">
+                  <p className="text-xs sm:text-sm text-[#8B949E] line-clamp-2">
                     {nc.content}
                   </p>
 
-                  <span className="text-[11px] text-slate-400 block">
+                  <span className="text-[11px] font-mono text-[#8B949E] block">
                     {formatRelativeTime(nc.createdAt)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -1098,7 +1092,7 @@ export function AdminContentManager({
                       });
                       setCContent(nc.content);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     Düzenle
@@ -1108,7 +1102,7 @@ export function AdminContentManager({
                     type="button"
                     disabled={loadingId === nc.id}
                     onClick={() => handleDeleteNewsComment(nc.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-500/15 border border-rose-500/35 text-rose-400 hover:bg-rose-500/25 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Sil
@@ -1122,17 +1116,17 @@ export function AdminContentManager({
 
       {/* MODAL 0: YENİ FORUM KONUSU OLUŞTURMA (ADMİN PANELİNDEN DOĞRUDAN) */}
       {createThreadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <PlusCircle className="w-5 h-5 text-indigo-500" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-md border border-[#232730] bg-[#15181E] p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#232730]">
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+                <PlusCircle className="w-4 h-4 text-[#10B981]" />
                 Yeni Forum Konusu Oluştur
               </h3>
               <button
                 type="button"
                 onClick={() => setCreateThreadOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1140,7 +1134,7 @@ export function AdminContentManager({
 
             <form onSubmit={handleCreateThread} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Konu Başlığı *
                 </label>
                 <input
@@ -1149,19 +1143,19 @@ export function AdminContentManager({
                   value={newTTitle}
                   onChange={(e) => setNewTTitle(e.target.value)}
                   placeholder="Örn: Siber Güvenlik Laboratuvar Kurulumu ve Ağ Analizi Rehberi"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Kategori *
                   </label>
                   <select
                     value={newTCategoryId}
                     onChange={(e) => setNewTCategoryId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   >
                     {categories
                       .filter((c) => c.name !== 'Diğer')
@@ -1175,7 +1169,7 @@ export function AdminContentManager({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Etiketler (Virgülle ayırın)
                   </label>
                   <input
@@ -1183,14 +1177,14 @@ export function AdminContentManager({
                     value={newTTags}
                     onChange={(e) => setNewTTags(e.target.value)}
                     placeholder="Örn: siber-guvenlik, ag, rehber"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
               </div>
 
               {newTCategoryId === 'OTHER' && (
                 <div>
-                  <label className="block text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#10B981] mb-1">
                     Özel Konu Alanı / Alt Başlığı Belirtin *
                   </label>
                   <input
@@ -1199,14 +1193,14 @@ export function AdminContentManager({
                     value={newTCustomTopic}
                     onChange={(e) => setNewTCustomTopic(e.target.value)}
                     placeholder="Örn: Siber Güvenlik, Eğitim Teknolojileri, BÖTE, Oyun Geliştirme..."
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#10B981]/50 text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Konu İçeriği (Markdown, Kod Bloğu & Görsel Yükleme) *
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
+                  Konu İçeriği (Markdown, Kod Bloğu &amp; Görsel Yükleme) *
                 </label>
                 <MarkdownEditor
                   value={newTContent}
@@ -1219,14 +1213,14 @@ export function AdminContentManager({
                 <button
                   type="button"
                   onClick={() => setCreateThreadOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={creatingThread}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {creatingThread ? 'Yayınlanıyor...' : 'Konuyu Yayınla'}
                 </button>
@@ -1238,16 +1232,16 @@ export function AdminContentManager({
 
       {/* MODAL 1: KONU DÜZENLEME */}
       {editingThread && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md border border-[#232730] bg-[#15181E] p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#232730]">
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3]">
                 Konuyu Düzenle
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingThread(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1255,7 +1249,7 @@ export function AdminContentManager({
 
             <form onSubmit={handleSaveThread} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Konu Başlığı
                 </label>
                 <input
@@ -1263,19 +1257,19 @@ export function AdminContentManager({
                   required
                   value={tTitle}
                   onChange={(e) => setTTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Kategori
                   </label>
                   <select
                     value={tCategoryId}
                     onChange={(e) => setTCategoryId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   >
                     {categories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
@@ -1286,20 +1280,20 @@ export function AdminContentManager({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Etiketler (Virgülle ayırın)
                   </label>
                   <input
                     type="text"
                     value={tTags}
                     onChange={(e) => setTTags(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   İçerik (Markdown)
                 </label>
                 <MarkdownEditor
@@ -1313,14 +1307,14 @@ export function AdminContentManager({
                 <button
                   type="button"
                   onClick={() => setEditingThread(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={loadingId === editingThread.id}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50"
+                  className="px-5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {loadingId === editingThread.id
                     ? 'Kaydediliyor...'
@@ -1334,22 +1328,22 @@ export function AdminContentManager({
 
       {/* MODAL 2: YORUM DÜZENLEME */}
       {editingComment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-xl rounded-md border border-[#232730] bg-[#15181E] p-6">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3]">
                 Yorumu Düzenle
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingComment(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-500 mb-4 truncate">
-              İlgili Başlık: <strong>{editingComment.contextTitle}</strong>
+            <p className="text-xs text-[#8B949E] mb-4 truncate">
+              İlgili Başlık: <strong className="text-[#E6EDF3]">{editingComment.contextTitle}</strong>
             </p>
 
             <form onSubmit={handleSaveComment} className="space-y-4">
@@ -1362,14 +1356,14 @@ export function AdminContentManager({
                 <button
                   type="button"
                   onClick={() => setEditingComment(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={loadingId === editingComment.id || !cContent.trim()}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50"
+                  className="px-5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {loadingId === editingComment.id
                     ? 'Kaydediliyor...'
@@ -1383,11 +1377,11 @@ export function AdminContentManager({
 
       {/* MODAL 3: TEKNOLOJİ HABERİ EKLEME / DÜZENLEME */}
       {newsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-indigo-500" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-md border border-[#232730] bg-[#15181E] p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#232730]">
+              <h3 className="text-base sm:text-lg font-bold text-[#E6EDF3] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#10B981]" />
                 {editingNews
                   ? 'Teknolojik Gelişmeyi Düzenle'
                   : 'Yeni Teknolojik Gelişme Ekle'}
@@ -1395,7 +1389,7 @@ export function AdminContentManager({
               <button
                 type="button"
                 onClick={() => setNewsModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-md text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D0F12] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1403,7 +1397,7 @@ export function AdminContentManager({
 
             <form onSubmit={handleSaveNews} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Haber Başlığı
                 </label>
                 <input
@@ -1411,13 +1405,13 @@ export function AdminContentManager({
                   required
                   value={nTitle}
                   onChange={(e) => setNTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Kategori
                   </label>
                   <select
@@ -1430,7 +1424,7 @@ export function AdminContentManager({
                       );
                       if (found) setNBadgeColor(found.color);
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   >
                     {TECH_NEWS_CATEGORIES.map((c) => (
                       <option key={c.name} value={c.name}>
@@ -1441,26 +1435,26 @@ export function AdminContentManager({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Kaynak
                   </label>
                   <input
                     type="text"
                     value={nSource}
                     onChange={(e) => setNSource(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                     Okuma Süresi
                   </label>
                   <input
                     type="text"
                     value={nReadTime}
                     onChange={(e) => setNReadTime(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-md text-sm font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                   />
                 </div>
               </div>
@@ -1482,7 +1476,7 @@ export function AdminContentManager({
               />
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Kısa Özet
                 </label>
                 <textarea
@@ -1490,12 +1484,12 @@ export function AdminContentManager({
                   required
                   value={nSummary}
                   onChange={(e) => setNSummary(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-mono font-semibold text-[#E6EDF3] mb-1">
                   Detaylı İçerik (Markdown)
                 </label>
                 <MarkdownEditor
@@ -1505,12 +1499,12 @@ export function AdminContentManager({
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[#E6EDF3] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={nFeatured}
                   onChange={(e) => setNFeatured(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="rounded-sm border-[#232730] bg-[#0D0F12] text-[#10B981] focus:ring-[#10B981]"
                 />
                 Manşet (Öne Çıkan) olarak işaretle
               </label>
@@ -1519,14 +1513,14 @@ export function AdminContentManager({
                 <button
                   type="button"
                   onClick={() => setNewsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-4 py-2 rounded-md text-xs font-mono font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] cursor-pointer"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={!!loadingId}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50"
+                  className="px-5 py-2 rounded-md text-xs font-semibold bg-[#10B981] hover:bg-[#059669] text-[#0D0F12] disabled:opacity-50 cursor-pointer"
                 >
                   {loadingId ? 'Kaydediliyor...' : 'Kaydet'}
                 </button>

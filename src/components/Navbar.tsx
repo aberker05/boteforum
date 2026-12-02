@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   Search,
-  Sun,
-  Moon,
   PlusCircle,
   LogOut,
   User as UserIcon,
@@ -27,7 +25,6 @@ import {
   Lock,
   Keyboard,
 } from 'lucide-react';
-import { useTheme } from './ThemeProvider';
 import { NotificationBell } from './NotificationBell';
 import { BrandLogo } from './BrandLogo';
 import { UserAvatar } from './UserAvatar';
@@ -123,7 +120,6 @@ export function Navbar({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { theme, toggleTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
