@@ -4,6 +4,20 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  const dbUrl = (process.env.DATABASE_URL || '').trim().toLowerCase();
+  const isRemotePostgres =
+    dbUrl.startsWith('postgres://') || dbUrl.startsWith('postgresql://');
+
+  if (
+    process.env.NODE_ENV === 'production' ||
+    (isRemotePostgres && process.env.ALLOW_REMOTE_SEED !== 'true')
+  ) {
+    console.error(
+      '🛑 GÜVENLİK KİLİDİ: prisma/seed.mjs tüm mevcut tabloları temizlediği için üretim veya uzak PostgreSQL/Supabase ortamında çalıştırılması engellendi.'
+    );
+    process.exit(1);
+  }
+
   console.log('🌱 Veritabanı başlangıç verileri yükleniyor...');
 
   // Mevcut verileri temizle
@@ -14,7 +28,8 @@ async function main() {
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
 
-  const hashedPassword = await bcrypt.hash('123456', 10);
+  const seedPassword = process.env.SEED_DEFAULT_PASSWORD || 'BoteDev_2026!';
+  const hashedPassword = await bcrypt.hash(seedPassword, 10);
 
   // Kullanıcıları oluştur
   const admin = await prisma.user.create({

@@ -8,7 +8,21 @@ export function isEmailConfigured(): boolean {
 }
 
 function encodeSubjectUtf8(subject: string): string {
-  return `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
+  const clean = subject.replace(/[\r\n]+/g, ' ').trim();
+  return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+function sanitizeSmtpAddress(addr: string): string {
+  return addr.replace(/[\r\n<>\\\s]+/g, '').trim();
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 async function sendViaSmtpTls(options: {
@@ -85,10 +99,10 @@ async function sendViaSmtpTls(options: {
           sendCommand(Buffer.from(cleanPass, 'utf8').toString('base64'));
         } else if (step === 4 && code === 235) {
           step = 5;
-          sendCommand(`MAIL FROM:<${options.user}>`);
+          sendCommand(`MAIL FROM:<${sanitizeSmtpAddress(options.user)}>`);
         } else if (step === 5 && code === 250) {
           step = 6;
-          sendCommand(`RCPT TO:<${options.to}>`);
+          sendCommand(`RCPT TO:<${sanitizeSmtpAddress(options.to)}>`);
         } else if (step === 6 && code === 250) {
           step = 7;
           sendCommand('DATA');
@@ -100,12 +114,14 @@ async function sendViaSmtpTls(options: {
               .match(/.{1,76}/g)
               ?.join('\r\n') || '';
 
+          const safeUser = sanitizeSmtpAddress(options.user);
+          const safeTo = sanitizeSmtpAddress(options.to);
           const encodedFromName = encodeSubjectUtf8(options.fromName);
           const encodedSubject = encodeSubjectUtf8(options.subject);
 
           const message = [
-            `From: ${encodedFromName} <${options.user}>`,
-            `To: <${options.to}>`,
+            `From: ${encodedFromName} <${safeUser}>`,
+            `To: <${safeTo}>`,
             `Subject: ${encodedSubject}`,
             `Date: ${new Date().toUTCString()}`,
             'MIME-Version: 1.0',
@@ -135,28 +151,35 @@ export async function sendPasswordResetEmail(input: {
   code: string;
   siteName: string;
 }): Promise<{ sent: boolean; error?: string }> {
-  const subject = `${input.siteName} — Şifre Sıfırlama Doğrulama Kodunuz: ${input.code}`;
+  const safeSitePlain = input.siteName.replace(/[\r\n<>]+/g, '').trim() || 'BÖTEForum';
+  const safeCodePlain = input.code.replace(/[^0-9]/g, '').slice(0, 6);
+  const safeSiteHtml = escapeHtml(safeSitePlain);
+  const safeDisplayNameHtml = escapeHtml(input.displayName);
+  const safeUsernameHtml = escapeHtml(input.username);
+  const safeCodeHtml = escapeHtml(safeCodePlain);
+
+  const subject = `${safeSitePlain} — Şifre Sıfırlama Doğrulama Kodunuz: ${safeCodePlain}`;
 
   const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background-color: #0b0f19; color: #f8fafc; border-radius: 20px; padding: 32px; border: 1px solid #1e293b;">
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background-color: #0d0f12; color: #e6edf3; border-radius: 12px; padding: 32px; border: 1px solid #232730;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <span style="display: inline-block; padding: 6px 14px; border-radius: 999px; background-color: rgba(99, 102, 241, 0.15); color: #818cf8; font-size: 12px; font-weight: 700;">
-          ${input.siteName} Güvenlik Merkezi
+        <span style="display: inline-block; padding: 6px 14px; border-radius: 6px; background-color: rgba(16, 185, 129, 0.12); color: #10b981; font-size: 12px; font-weight: 700;">
+          ${safeSiteHtml} Güvenlik Merkezi
         </span>
         <h2 style="margin: 12px 0 4px; font-size: 22px; color: #ffffff;">Şifre Sıfırlama Talebi</h2>
       </div>
       <p style="font-size: 14px; line-height: 1.6; color: #cbd5e1;">
-        Merhaba <strong>${input.displayName}</strong> (<code>@${input.username}</code>),
+        Merhaba <strong>${safeDisplayNameHtml}</strong> (<code>@${safeUsernameHtml}</code>),
       </p>
       <p style="font-size: 14px; line-height: 1.6; color: #cbd5e1;">
         Hesabınızın şifresini sıfırlamak için aşağıdaki 6 haneli doğrulama kodunu kullanabilirsiniz:
       </p>
-      <div style="margin: 24px 0; padding: 20px; border-radius: 16px; background-color: #111827; border: 1px solid #3730a3; text-align: center;">
+      <div style="margin: 24px 0; padding: 20px; border-radius: 8px; background-color: #15181e; border: 1px solid #10b981; text-align: center;">
         <span style="font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #10b981;">
-          ${input.code}
+          ${safeCodeHtml}
         </span>
       </div>
-      <p style="font-size: 12px; line-height: 1.5; color: #94a3b8;">
+      <p style="font-size: 12px; line-height: 1.5; color: #8b949e;">
         • Bu doğrulama kodu güvenliğiniz için <strong>15 dakika</strong> boyunca geçerlidir.<br/>
         • Eğer bu talebi siz oluşturmadıysanız bu e-postayı dikkate almayınız; hesabınız güvendedir.
       </p>

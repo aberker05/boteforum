@@ -11,6 +11,11 @@ import {
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
+  checkLoginRateLimit,
+  recordFailedLogin,
+  clearLoginAttempts,
+  checkRateLimit,
+  getClientIp,
   validateContentLength,
   validatePasswordStrength,
   verifyRequestOrigin,
@@ -87,7 +92,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Kullanıcı bulunamadı.' }, { status: 404 });
     }
 
-    // Şifre güncelleme isteği varsa doğrula
+    // Şifre güncelleme isteği varsa doğrula (Brute-Force korumalı)
     let hashedNewPassword: string | undefined;
     if (newPassword) {
       if (!currentPassword) {
@@ -97,13 +102,46 @@ export async function PATCH(request: Request) {
         );
       }
 
-      const validPassword = await bcrypt.compare(currentPassword, fullUser.password);
-      if (!validPassword) {
+      const ip = getClientIp(request);
+      const ipRate = checkRateLimit(`profile_pw_ip:${ip}`, 15, 10 * 60 * 1000);
+      if (!ipRate.allowed) {
         return NextResponse.json(
-          { error: 'Mevcut şifreniz hatalı.' },
+          {
+            error: `Çok fazla şifre doğrulama denemesi yapıldı. Lütfen ${ipRate.retryAfterSeconds} saniye bekleyin.`,
+          },
+          { status: 429 }
+        );
+      }
+
+      const pwAttemptKey = `profile_pw:${user.id}`;
+      const pwRateCheck = checkLoginRateLimit(pwAttemptKey);
+      if (!pwRateCheck.allowed) {
+        const minutes = Math.ceil((pwRateCheck.retryAfterSeconds || 60) / 60);
+        return NextResponse.json(
+          {
+            error: `Çok fazla hatalı mevcut şifre denemesi nedeniyle şifre değiştirme işlemi ${minutes} dakika geçici olarak kilitlendi.`,
+          },
+          { status: 429 }
+        );
+      }
+
+      const validPassword = await bcrypt.compare(
+        String(currentPassword),
+        fullUser.password
+      );
+      if (!validPassword) {
+        const fail = recordFailedLogin(pwAttemptKey);
+        return NextResponse.json(
+          {
+            error: fail.locked
+              ? '5 hatalı deneme sonucu şifre değiştirme işlemi 15 dakika kilitlendi.'
+              : `Mevcut şifreniz hatalı. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
+          },
           { status: 400 }
         );
       }
+
+      clearLoginAttempts(pwAttemptKey);
 
       const pwCheck = validatePasswordStrength(String(newPassword));
       if (!pwCheck.valid) {
@@ -113,7 +151,7 @@ export async function PATCH(request: Request) {
         );
       }
 
-      hashedNewPassword = await bcrypt.hash(newPassword, 10);
+      hashedNewPassword = await bcrypt.hash(String(newPassword), 10);
     }
 
     // E-posta güncelleme isteği varsa format ve benzersizlik kontrolü yap

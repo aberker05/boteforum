@@ -125,4 +125,5 @@ model TechNews {
   views      Int    @default(0)
   createdAt  String
   imageUrl   String @default("")
+  videoUrl   String @default("")
 }

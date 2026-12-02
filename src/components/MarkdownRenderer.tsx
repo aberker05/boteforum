@@ -338,6 +338,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                       src={srcStr}
                       alt={alt || 'Forum görseli'}
                       loading="lazy"
+                      referrerPolicy="no-referrer"
                       className="max-h-96 w-auto object-contain rounded-xl transition-transform group-hover:scale-[1.01]"
                     />
                     <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-black/70 text-white text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
@@ -373,6 +374,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             <img
               src={lightboxImage.src}
               alt={lightboxImage.alt}
+              referrerPolicy="no-referrer"
               className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-white/10"
             />
             {lightboxImage.alt && (

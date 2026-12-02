@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 
 export interface ContentReportItem {
   id: string;
@@ -42,6 +42,7 @@ export async function ensureReportTable() {
     )
   `;
 
+  await enablePostgresRls('ContentReport');
   globalForReports.reportTableReady = true;
 }
 

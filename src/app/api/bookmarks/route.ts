@@ -45,10 +45,21 @@ export async function POST(request: Request) {
       invalidateHomeCache();
       return NextResponse.json({ bookmarked: false });
     } else {
+      const targetThread = await prisma.thread.findUnique({
+        where: { id: String(threadId) },
+        select: { id: true },
+      });
+      if (!targetThread) {
+        return NextResponse.json(
+          { error: 'Kaydedilmek istenen konu bulunamadı.' },
+          { status: 404 }
+        );
+      }
+
       await prisma.bookmark.create({
         data: {
           userId: user.id,
-          threadId,
+          threadId: targetThread.id,
         },
       });
       invalidateHomeCache();

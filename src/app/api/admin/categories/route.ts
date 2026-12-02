@@ -82,13 +82,41 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Kategori ID gerekli.' }, { status: 400 });
     }
 
+    if (name !== undefined) {
+      const nameLen = validateContentLength(String(name), 60, 'Kategori adı');
+      if (!nameLen.valid) {
+        return NextResponse.json({ error: nameLen.error }, { status: 400 });
+      }
+    }
+
+    if (description !== undefined) {
+      const descLen = validateContentLength(
+        String(description),
+        250,
+        'Kategori açıklaması'
+      );
+      if (!descLen.valid) {
+        return NextResponse.json({ error: descLen.error }, { status: 400 });
+      }
+    }
+
+    if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(color))) {
+      return NextResponse.json(
+        { error: 'Geçersiz kategori renk kodu.' },
+        { status: 400 }
+      );
+    }
+
+    const cleanIcon =
+      icon && /^[a-zA-Z0-9]{2,32}$/.test(String(icon)) ? String(icon) : undefined;
+
     const updated = await prisma.category.update({
-      where: { id },
+      where: { id: String(id) },
       data: {
-        ...(name ? { name: name.trim() } : {}),
-        ...(description ? { description: description.trim() } : {}),
-        ...(icon ? { icon } : {}),
-        ...(color ? { color } : {}),
+        ...(name ? { name: String(name).trim() } : {}),
+        ...(description ? { description: String(description).trim() } : {}),
+        ...(cleanIcon ? { icon: cleanIcon } : {}),
+        ...(color ? { color: String(color) } : {}),
         ...(typeof order === 'number' ? { order } : {}),
       },
     });

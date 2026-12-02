@@ -4,11 +4,21 @@ import { getAllTechNews } from '@/lib/techNews';
 import { getCachedHomeThreads, getHomeSidebarData } from '@/lib/homeCache';
 import { matchesSearch, normalizeSearchText } from '@/lib/utils';
 import { hasEmbeddedVideoInMarkdown } from '@/lib/videoUtils';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 
 export async function GET(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`search:${ip}`, 60, 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Çok fazla arama isteği gönderildi. Lütfen birkaç saniye bekleyin.' },
+        { status: 429 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
-    const q = (searchParams.get('q') || '').trim();
+    const q = (searchParams.get('q') || '').trim().slice(0, 120);
 
     const [cachedThreads, sidebarData, users, techNews] = await Promise.all([
       getCachedHomeThreads(),

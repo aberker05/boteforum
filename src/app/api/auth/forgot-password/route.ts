@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { randomInt, createHash } from 'node:crypto';
+import { randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { prisma } from '@/lib/prisma';
+import { prisma, enablePostgresRls } from '@/lib/prisma';
 import { invalidateUserCache } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { isEmailConfigured, sendPasswordResetEmail } from '@/lib/email';
@@ -19,17 +19,42 @@ function hashResetCode(code: string): string {
   return createHash('sha256').update(code.trim()).digest('hex');
 }
 
+function isMatchingResetHash(storedHex: string, incomingHex: string): boolean {
+  try {
+    const a = Buffer.from(storedHex, 'hex');
+    const b = Buffer.from(incomingHex, 'hex');
+    if (a.length === 0 || a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+const globalForPasswordReset = globalThis as unknown as {
+  passwordResetSchemaReady?: boolean;
+};
+
 async function ensurePasswordResetTable() {
+  if (globalForPasswordReset.passwordResetSchemaReady) return;
+
   await prisma.$executeRaw`
     CREATE TABLE IF NOT EXISTS "PasswordReset" (
       "id" TEXT NOT NULL PRIMARY KEY,
       "userId" TEXT NOT NULL,
       "email" TEXT NOT NULL,
       "code" TEXT NOT NULL,
+      "attempts" INTEGER NOT NULL DEFAULT 0,
       "expiresAt" TEXT NOT NULL,
       "createdAt" TEXT NOT NULL
     )
   `;
+
+  await prisma.$executeRaw`
+    ALTER TABLE "PasswordReset" ADD COLUMN "attempts" INTEGER NOT NULL DEFAULT 0
+  `.catch(() => {});
+
+  await enablePostgresRls('PasswordReset');
+  globalForPasswordReset.passwordResetSchemaReady = true;
 }
 
 // 1. Adım: Kullanıcı adı + E-posta doğrulaması ve 6 haneli sıfırlama kodunun gerçek e-postaya gönderimi
@@ -106,8 +131,8 @@ export async function POST(request: Request) {
 
     const nowIso = now.toISOString();
     await prisma.$executeRaw`
-      INSERT INTO "PasswordReset" ("id", "userId", "email", "code", "expiresAt", "createdAt")
-      VALUES (${id}, ${user.id}, ${user.email}, ${hashedCode}, ${expiresAt}, ${nowIso})
+      INSERT INTO "PasswordReset" ("id", "userId", "email", "code", "attempts", "expiresAt", "createdAt")
+      VALUES (${id}, ${user.id}, ${user.email}, ${hashedCode}, 0, ${expiresAt}, ${nowIso})
     `;
 
     const settings = await getSiteSettings();
@@ -208,26 +233,28 @@ export async function PATCH(request: Request) {
     const hashedIncoming = hashResetCode(cleanCode);
 
     const rows = await prisma.$queryRaw<
-      { id: string; userId: string; code: string; expiresAt: string }[]
+      {
+        id: string;
+        userId: string;
+        code: string;
+        attempts?: number | bigint;
+        expiresAt: string;
+      }[]
     >`
-      SELECT * FROM "PasswordReset"
-      WHERE "email" = ${cleanEmail} AND "code" = ${hashedIncoming}
+      SELECT "id", "userId", "code", "attempts", "expiresAt" FROM "PasswordReset"
+      WHERE "email" = ${cleanEmail}
+      ORDER BY "createdAt" DESC
       LIMIT 1
     `;
 
     const resetRecord = rows[0];
     if (!resetRecord) {
       const fail = recordFailedLogin(attemptKey);
-      if (fail.locked) {
-        await prisma.$executeRaw`
-          DELETE FROM "PasswordReset" WHERE "email" = ${cleanEmail}
-        `;
-      }
       return NextResponse.json(
         {
           error: fail.locked
-            ? '5 hatalı deneme nedeniyle sıfırlama kodunuz güvenlik amacıyla iptal edildi.'
-            : `Geçersiz doğrulama kodu. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
+            ? '5 hatalı deneme nedeniyle sıfırlama işlemi geçici olarak kilitlendi.'
+            : `Geçersiz veya süresi dolmuş doğrulama kodu. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
         },
         { status: 400 }
       );
@@ -239,6 +266,46 @@ export async function PATCH(request: Request) {
       `;
       return NextResponse.json(
         { error: 'Doğrulama kodunun süresi dolmuş. Lütfen yeni kod talep edin.' },
+        { status: 400 }
+      );
+    }
+
+    const currentDbAttempts = Number(resetRecord.attempts || 0);
+    if (currentDbAttempts >= 5) {
+      await prisma.$executeRaw`
+        DELETE FROM "PasswordReset" WHERE "email" = ${cleanEmail}
+      `;
+      return NextResponse.json(
+        {
+          error:
+            '5 hatalı deneme nedeniyle sıfırlama kodunuz güvenlik amacıyla iptal edildi. Lütfen yeni kod talep edin.',
+        },
+        { status: 429 }
+      );
+    }
+
+    if (!isMatchingResetHash(resetRecord.code, hashedIncoming)) {
+      const nextDbAttempts = currentDbAttempts + 1;
+      const fail = recordFailedLogin(attemptKey);
+      const shouldDestroy = nextDbAttempts >= 5 || fail.locked;
+
+      if (shouldDestroy) {
+        await prisma.$executeRaw`
+          DELETE FROM "PasswordReset" WHERE "email" = ${cleanEmail}
+        `;
+      } else {
+        await prisma.$executeRaw`
+          UPDATE "PasswordReset" SET "attempts" = ${nextDbAttempts} WHERE "id" = ${resetRecord.id}
+        `;
+      }
+
+      const remaining = Math.min(Math.max(0, 5 - nextDbAttempts), fail.remainingAttempts);
+      return NextResponse.json(
+        {
+          error: shouldDestroy
+            ? '5 hatalı deneme nedeniyle sıfırlama kodunuz güvenlik amacıyla iptal edildi.'
+            : `Geçersiz doğrulama kodu. (Kalan deneme hakkı: ${remaining})`,
+        },
         { status: 400 }
       );
     }

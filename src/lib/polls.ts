@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 
 export interface PollOptionView {
   id: string;
@@ -53,6 +53,11 @@ export async function ensurePollTables() {
     )
   `;
 
+  await Promise.all([
+    enablePostgresRls('ThreadPoll'),
+    enablePostgresRls('ThreadPollOption'),
+    enablePostgresRls('ThreadPollVote'),
+  ]);
   globalForPolls.pollTablesInitialized = true;
 }
 
@@ -63,18 +68,18 @@ export async function createPollForThread(
 ) {
   await ensurePollTables();
 
+  const cleanQuestion = question.trim().slice(0, 200);
   const cleanOptions = options
-    .map((o) => o.trim())
+    .map((o) => String(o).trim().slice(0, 120))
     .filter((o) => o.length > 0)
     .slice(0, 6);
 
-  if (!question.trim() || cleanOptions.length < 2) {
+  if (!cleanQuestion || cleanOptions.length < 2) {
     return null;
   }
 
   const pollId = `poll_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const nowIso = new Date().toISOString();
-  const cleanQuestion = question.trim();
 
   await prisma.$executeRaw`
     INSERT INTO "ThreadPoll" ("id", "threadId", "question", "createdAt")

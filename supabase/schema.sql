@@ -158,9 +158,12 @@ CREATE TABLE IF NOT EXISTS "PasswordReset" (
   "userId" TEXT NOT NULL,
   "email" TEXT NOT NULL,
   "code" TEXT NOT NULL,
+  "attempts" INTEGER NOT NULL DEFAULT 0,
   "expiresAt" TEXT NOT NULL,
   "createdAt" TEXT NOT NULL
 );
+
+ALTER TABLE "PasswordReset" ADD COLUMN IF NOT EXISTS "attempts" INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS "SiteSettings" (
   "id" TEXT NOT NULL PRIMARY KEY,
@@ -225,6 +228,11 @@ CREATE TABLE IF NOT EXISTS "SupportTicket" (
   "createdAt" TEXT NOT NULL
 );
 ALTER TABLE "SupportTicket" ENABLE ROW LEVEL SECURITY;
+
+-- Dışa açık Supabase PostgREST / Data API rollerinin (anon, authenticated)
+-- doğrudan tablo erişimini kapat (sunucu tarafı Prisma bağlantısı tam yetkili çalışmaya devam eder)
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
 
 -- ============================================================================
 -- VARSAYILAN FORUM KATEGORİLERİ (İlk Kurulum İçin Otomatik Yüklenir)

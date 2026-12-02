@@ -126,6 +126,7 @@ model TechNews {
   views      Int    @default(0)
   createdAt  String
   imageUrl   String @default("")
+  videoUrl   String @default("")
 }
 
 model TechNewsComment {
@@ -192,8 +193,22 @@ model PasswordReset {
   userId    String
   email     String
   code      String
+  attempts  Int    @default(0)
   expiresAt String
   createdAt String
+}
+
+model SupportTicket {
+  id         String @id
+  userId     String
+  category   String @default("SUPPORT")
+  priority   String @default("NORMAL")
+  subject    String
+  message    String
+  status     String @default("OPEN")
+  adminReply String @default("")
+  repliedAt  String @default("")
+  createdAt  String
 }
 
 model SiteSettings {

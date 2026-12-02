@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  corePostgresRlsApplied?: boolean;
 };
 
 export const prisma =
@@ -12,3 +13,69 @@ export const prisma =
 
 // Hem geliştirme hem de üretim (sıcak sunucu örnekleri) ortamında bağlantı havuzunu tekilleştir
 globalForPrisma.prisma = prisma;
+
+export type RlsProtectedTable =
+  | 'TechNews'
+  | 'TechNewsComment'
+  | 'ThreadPoll'
+  | 'ThreadPollOption'
+  | 'ThreadPollVote'
+  | 'Notification'
+  | 'ContentReport'
+  | 'PasswordReset'
+  | 'SiteSettings'
+  | 'SupportTicket';
+
+export function isPostgresDatabase(): boolean {
+  const url = (process.env.DATABASE_URL || '').trim().toLowerCase();
+  return url.startsWith('postgres://') || url.startsWith('postgresql://');
+}
+
+export async function enablePostgresRls(table: RlsProtectedTable): Promise<void> {
+  if (!isPostgresDatabase()) return;
+
+  if (!globalForPrisma.corePostgresRlsApplied) {
+    globalForPrisma.corePostgresRlsApplied = true;
+    await Promise.all([
+      prisma.$executeRaw`ALTER TABLE "User" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`ALTER TABLE "Category" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`ALTER TABLE "Thread" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`ALTER TABLE "Comment" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`ALTER TABLE "Vote" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`ALTER TABLE "Bookmark" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+    ]);
+  }
+
+  switch (table) {
+    case 'TechNews':
+      await prisma.$executeRaw`ALTER TABLE "TechNews" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'TechNewsComment':
+      await prisma.$executeRaw`ALTER TABLE "TechNewsComment" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'ThreadPoll':
+      await prisma.$executeRaw`ALTER TABLE "ThreadPoll" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'ThreadPollOption':
+      await prisma.$executeRaw`ALTER TABLE "ThreadPollOption" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'ThreadPollVote':
+      await prisma.$executeRaw`ALTER TABLE "ThreadPollVote" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'Notification':
+      await prisma.$executeRaw`ALTER TABLE "Notification" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'ContentReport':
+      await prisma.$executeRaw`ALTER TABLE "ContentReport" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'PasswordReset':
+      await prisma.$executeRaw`ALTER TABLE "PasswordReset" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'SiteSettings':
+      await prisma.$executeRaw`ALTER TABLE "SiteSettings" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+    case 'SupportTicket':
+      await prisma.$executeRaw`ALTER TABLE "SupportTicket" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      break;
+  }
+}

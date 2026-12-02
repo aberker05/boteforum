@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { voteInPoll } from '@/lib/polls';
+import { ensurePollTables, voteInPoll } from '@/lib/polls';
 import { checkActionCooldown, verifyRequestOrigin } from '@/lib/security';
 
 export async function POST(request: Request) {
@@ -35,7 +36,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const updatedPoll = await voteInPoll(pollId, optionId, user.id);
+    await ensurePollTables();
+    const pollRows = await prisma.$queryRaw<Array<{ threadId: string }>>`
+      SELECT "threadId" FROM "ThreadPoll" WHERE "id" = ${String(pollId)} LIMIT 1
+    `;
+    if (pollRows[0] && user.role === 'MEMBER') {
+      const parentThread = await prisma.thread.findUnique({
+        where: { id: pollRows[0].threadId },
+        select: { isLocked: true },
+      });
+      if (parentThread?.isLocked) {
+        return NextResponse.json(
+          { error: 'Bu konu kilitlendiği için ankete yeni oy verilemez.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    const updatedPoll = await voteInPoll(String(pollId), String(optionId), user.id);
     if (!updatedPoll) {
       return NextResponse.json(
         { error: 'Anket veya seçenek bulunamadı.' },

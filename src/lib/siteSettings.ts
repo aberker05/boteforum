@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 import { invalidateHomeCache, getHomeSidebarData } from './homeCache';
 
 export interface SiteSettings {
@@ -125,6 +125,7 @@ export async function ensureSiteSettingsTable() {
     )
   `;
 
+  await enablePostgresRls('SiteSettings');
   globalForSiteSettings.siteSettingsTableReady = true;
 }
 

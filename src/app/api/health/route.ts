@@ -14,7 +14,6 @@ export async function GET() {
       service: fullName,
       database: 'connected',
       timestamp: new Date().toISOString(),
-      uptimeSeconds: Math.floor(process.uptime()),
     });
   } catch (error) {
     console.error('Healthcheck error:', error);

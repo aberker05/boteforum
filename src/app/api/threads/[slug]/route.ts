@@ -109,6 +109,13 @@ export async function PATCH(
     }
 
     if (action === 'edit' && (isAuthor || isModerator)) {
+      if (thread.isLocked && !isModerator) {
+        return NextResponse.json(
+          { error: 'Bu konu kilitlendiği için üzerinde değişiklik yapılamaz.' },
+          { status: 403 }
+        );
+      }
+
       const nextTitle = title ? title.trim() : thread.title;
       const nextContent = content ? content.trim() : thread.content;
 

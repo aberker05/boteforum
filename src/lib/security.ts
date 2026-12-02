@@ -45,14 +45,35 @@ function pruneSecurityMapsIfNeeded(now: number) {
 }
 
 export function getClientIp(request: Request): string {
+  // 1. Önce uç ağ geçidinin (Vercel / Cloudflare / Nginx) üzerine yazdığı güvenilir başlıkları kontrol et
+  const vercelIp = request.headers.get('x-vercel-forwarded-for');
+  if (vercelIp) {
+    const first = vercelIp.split(',')[0]?.trim();
+    if (first) return first;
+  }
+
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) {
+    return cfIp;
+  }
+
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) {
+    return realIp;
+  }
+
+  // 2. Genel vekil zincirinde istemcinin başa sahte IP eklemesini (spoofing) önlemek için son elemanı al
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
-    return forwarded.split(',')[0].trim();
+    const parts = forwarded
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp.trim();
-  }
+
   return 'local-ip';
 }
 
@@ -147,20 +168,78 @@ export function clearLoginAttempts(key: string): void {
   loginAttempts.delete(key.trim().toLowerCase());
 }
 
-// CSRF Koruması: İstek farklı bir dış siteden (Origin) geliyorsa engelle
+// CSRF Koruması: Origin, Referer, Sec-Fetch-Site ve ters vekil (proxy) Host doğrulaması
 export function verifyRequestOrigin(request: Request): boolean {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('host');
-
-  // Aynı origin içinden veya doğrudan sunucu/test çağrılarından geliyorsa izin ver
-  if (!origin || !host) return true;
-
-  try {
-    const originHost = new URL(origin).host;
-    return originHost === host;
-  } catch {
+  const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
     return false;
   }
+
+  const allowedHosts = new Set<string>();
+  const rawHost = request.headers.get('host')?.trim().toLowerCase();
+  if (rawHost) allowedHosts.add(rawHost);
+
+  const fwdHost = request.headers
+    .get('x-forwarded-host')
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase();
+  if (fwdHost) allowedHosts.add(fwdHost);
+
+  const configuredAppUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ''
+  ).trim();
+  if (configuredAppUrl) {
+    try {
+      allowedHosts.add(new URL(configuredAppUrl).host.toLowerCase());
+    } catch {
+      // ignore invalid env URL
+    }
+  }
+
+  if (allowedHosts.size === 0) {
+    return process.env.NODE_ENV !== 'production';
+  }
+
+  const origin = request.headers.get('origin')?.trim();
+  if (origin) {
+    if (origin.toLowerCase() === 'null') return false;
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      return allowedHosts.has(originHost);
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = request.headers.get('referer')?.trim();
+  if (referer) {
+    try {
+      const refererHost = new URL(referer).host.toLowerCase();
+      return allowedHosts.has(refererHost);
+    } catch {
+      return false;
+    }
+  }
+
+  if (secFetchSite === 'same-origin' || secFetchSite === 'none') {
+    return true;
+  }
+
+  if (secFetchSite) {
+    return false;
+  }
+
+  const hasSessionCookie = Boolean(
+    request.headers.get('cookie')?.includes('novaforum_session=')
+  );
+  if (hasSessionCookie && process.env.NODE_ENV === 'production') {
+    return false;
+  }
+
+  return true;
 }
 
 // Spam & Flood Koruması: Ardışık konu, yorum, oy ve rapor gönderim hızını sınırlar

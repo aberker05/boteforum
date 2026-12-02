@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
 import {
@@ -7,6 +8,7 @@ import {
   verifyRequestOrigin,
 } from '@/lib/security';
 import {
+  ensureTechNewsTable,
   createTechNewsComment,
   getTechNewsCommentById,
   updateTechNewsComment,
@@ -57,11 +59,32 @@ export async function POST(request: Request) {
       );
     }
 
+    await ensureTechNewsTable();
+    const targetNews = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "TechNews" WHERE "id" = ${String(newsId)} LIMIT 1
+    `;
+    if (!targetNews[0]) {
+      return NextResponse.json(
+        { error: 'Yorum yapılmak istenen haber bulunamadı.' },
+        { status: 404 }
+      );
+    }
+
+    if (parentId) {
+      const parentComment = await getTechNewsCommentById(String(parentId));
+      if (!parentComment || parentComment.newsId !== String(newsId)) {
+        return NextResponse.json(
+          { error: 'Yanıtlanmak istenen üst yorum bu habere ait değil.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const created = await createTechNewsComment({
-      newsId,
+      newsId: String(newsId),
       authorId: user.id,
       content,
-      parentId: parentId || null,
+      parentId: parentId ? String(parentId) : null,
     });
     invalidateUserCache(user.id);
 

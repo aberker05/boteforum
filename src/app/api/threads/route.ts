@@ -78,11 +78,33 @@ export async function POST(request: Request) {
       );
     }
 
-    if (categoryId === 'OTHER' && (!customTopic || !customTopic.trim())) {
-      return NextResponse.json(
-        { error: 'Diğer seçeneği için lütfen konunun ait olduğu alanı/başlığı yazın.' },
-        { status: 400 }
-      );
+    if (categoryId === 'OTHER') {
+      if (!customTopic || !String(customTopic).trim()) {
+        return NextResponse.json(
+          { error: 'Diğer seçeneği için lütfen konunun ait olduğu alanı/başlığı yazın.' },
+          { status: 400 }
+        );
+      }
+      const cleanCustom = String(customTopic).trim();
+      const customLen = validateContentLength(cleanCustom, 40, 'Özel konu alanı');
+      if (!customLen.valid) {
+        return NextResponse.json({ error: customLen.error }, { status: 400 });
+      }
+      const modCustom = checkContentModeration(cleanCustom);
+      if (!modCustom.isClean) {
+        return NextResponse.json({ error: modCustom.reason }, { status: 400 });
+      }
+    } else {
+      const existingCategory = await prisma.category.findUnique({
+        where: { id: String(categoryId) },
+        select: { id: true },
+      });
+      if (!existingCategory) {
+        return NextResponse.json(
+          { error: 'Seçilen kategori bulunamadı.' },
+          { status: 400 }
+        );
+      }
     }
 
     if (title.trim().length < 5) {

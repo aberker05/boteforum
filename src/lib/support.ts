@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 
 export type SupportTicketCategory =
   | 'SUPPORT'
@@ -98,6 +98,7 @@ export async function ensureSupportTable() {
     )
   `;
 
+  await enablePostgresRls('SupportTicket');
   globalForSupport.supportTableReady = true;
 }
 

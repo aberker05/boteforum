@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 import { slugify } from './utils';
 
 export interface TechNewsItem {
@@ -818,6 +818,10 @@ export async function ensureTechNewsTable() {
     }
   }
 
+  await Promise.all([
+    enablePostgresRls('TechNews'),
+    enablePostgresRls('TechNewsComment'),
+  ]);
   globalForTechNews.techNewsInitialized = true;
 }
 

@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { prisma, enablePostgresRls } from './prisma';
 
 export type NotificationType =
   | 'COMMENT'
@@ -42,6 +42,7 @@ export async function ensureNotificationTable() {
     )
   `;
 
+  await enablePostgresRls('Notification');
   globalForNotifications.notificationTableInitialized = true;
 }
 
