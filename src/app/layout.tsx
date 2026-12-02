@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ShieldCheck, Activity, Terminal } from 'lucide-react';
@@ -11,20 +10,6 @@ import { NavigationProgress } from '@/components/NavigationProgress';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { getCurrentUser } from '@/lib/auth';
 import { getSiteSettings, getFooterCategories } from '@/lib/siteSettings';
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 export const dynamic = 'force-dynamic';
 
@@ -104,11 +89,23 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html
-      lang="tr"
-      className={`dark ${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="tr" className="dark" suppressHydrationWarning>
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/plus-jakarta-sans-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/jetbrains-mono-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-screen flex flex-col font-sans bg-[#0D0F12] text-[#E6EDF3] antialiased selection:bg-[#10B981]/30 selection:text-[#10B981] pb-16 sm:pb-0">
         <ThemeProvider>
           <Suspense fallback={null}>
