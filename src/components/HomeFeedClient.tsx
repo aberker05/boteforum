@@ -75,6 +75,7 @@ interface HomeFeedClientProps {
     totalThreads: number;
     totalComments: number;
     totalUsers: number;
+    solvedThreads?: number;
   };
   isLoggedIn: boolean;
   canModerate?: boolean;
@@ -104,14 +105,51 @@ export function HomeFeedClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [threads, setThreads] = useState<HomeThreadItem[]>(initialThreads);
+  const [deletedCount, setDeletedCount] = useState(0);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [exhaustedOlder, setExhaustedOlder] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
 
   useEffect(() => {
     setThreads(initialThreads);
+    setDeletedCount(0);
+    setExhaustedOlder(false);
   }, [initialThreads]);
 
   const handleThreadDeleted = (deletedId: string) => {
     setThreads((prev) => prev.filter((t) => t.id !== deletedId));
+    setDeletedCount((prev) => prev + 1);
+  };
+
+  const effectiveTotalThreads = Math.max(
+    threads.length,
+    stats.totalThreads - deletedCount
+  );
+  const canLoadOlder = !exhaustedOlder && threads.length < effectiveTotalThreads;
+
+  const handleLoadOlderThreads = async () => {
+    if (loadingOlder || !canLoadOlder) return;
+    setLoadingOlder(true);
+    try {
+      const res = await fetch(`/api/threads?skip=${threads.length}&take=60`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const incoming: HomeThreadItem[] = Array.isArray(data.threads) ? data.threads : [];
+      if (incoming.length === 0 || !data.hasMore) {
+        setExhaustedOlder(true);
+      }
+      if (incoming.length > 0) {
+        setThreads((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const uniqueNew = incoming.filter((item) => !seen.has(item.id));
+          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
+        });
+      }
+    } catch {
+      // Ağ hatasında sessizce geri dön
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
   const [activeCategory, setActiveCategory] = useState(initialCategory);
@@ -269,9 +307,13 @@ export function HomeFeedClient({
     window.history.replaceState(null, '', '/');
   };
 
-  const solvedCount = useMemo(
+  const localSolvedCount = useMemo(
     () => threads.filter((t) => t.isSolved).length,
     [threads]
+  );
+  const solvedCount = Math.max(
+    localSolvedCount,
+    typeof stats.solvedThreads === 'number' ? stats.solvedThreads : localSolvedCount
   );
   const unansweredCount = useMemo(
     () => threads.filter((t) => t.commentCount === 0).length,
@@ -779,7 +821,7 @@ export function HomeFeedClient({
                     : 'text-[#8B949E]'
                 }`}
               >
-                {threads.length}
+                {effectiveTotalThreads}
               </span>
             </button>
 
@@ -1716,6 +1758,25 @@ export function HomeFeedClient({
             </button>
           </div>
         )}
+
+        {/* Arşivdeki Daha Eski Konuları Yükle (İlk 120 Ötesi İçin İsteğe Bağlı Yükleme) */}
+        {canLoadOlder &&
+          (currentPage >= totalPages ||
+            Boolean(activeCategory || activeTag || filterBy || searchQuery)) && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingOlder}
+                onClick={handleLoadOlderThreads}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono font-semibold border border-[#232730] bg-[#15181E] text-[#E6EDF3] hover:border-[#10B981]/50 hover:text-[#10B981] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5 text-[#10B981]" />
+                {loadingOlder
+                  ? 'Eski Konular Yükleniyor...'
+                  : `Daha Eski Konuları Yükle (${threads.length} / ${effectiveTotalThreads})`}
+              </button>
+            </div>
+          )}
       </div>
 
       {/* SAĞ KENAR ÇUBUĞU: Topluluk Nabzı, Teknoloji Radarı ve Liderlik Tablosu */}
@@ -1728,7 +1789,7 @@ export function HomeFeedClient({
           <div className="grid grid-cols-2 gap-2 text-center font-mono">
             <div className="p-2.5 rounded-md bg-[#0D0F12] border border-[#232730]">
               <p className="text-base font-bold text-[#E6EDF3] tabular-nums">
-                {stats.totalThreads}
+                {effectiveTotalThreads}
               </p>
               <p className="text-[10px] text-[#8B949E] uppercase">
                 KONU

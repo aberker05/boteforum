@@ -11,6 +11,7 @@ import {
 } from '@/lib/security';
 import { ensurePollTables } from '@/lib/polls';
 import { ensureReportTable } from '@/lib/reports';
+import { deleteNotificationsByThreadSlug } from '@/lib/notifications';
 
 export async function PATCH(
   request: Request,
@@ -50,7 +51,7 @@ export async function PATCH(
     if (action === 'togglePin' && isModerator) {
       const updated = await prisma.thread.update({
         where: { id: thread.id },
-        data: { isPinned: !thread.isPinned },
+        data: { isPinned: !thread.isPinned, updatedAt: thread.updatedAt },
       });
       invalidateHomeCache();
       return NextResponse.json({ thread: updated });
@@ -59,7 +60,7 @@ export async function PATCH(
     if (action === 'toggleLock' && isModerator) {
       const updated = await prisma.thread.update({
         where: { id: thread.id },
-        data: { isLocked: !thread.isLocked },
+        data: { isLocked: !thread.isLocked, updatedAt: thread.updatedAt },
       });
       invalidateHomeCache();
       return NextResponse.json({ thread: updated });
@@ -70,7 +71,7 @@ export async function PATCH(
 
       const toggledThread = await prisma.thread.updateMany({
         where: { id: thread.id, isSolved: thread.isSolved },
-        data: { isSolved: nextSolved },
+        data: { isSolved: nextSolved, updatedAt: thread.updatedAt },
       });
 
       if (toggledThread.count === 0) {
@@ -80,14 +81,14 @@ export async function PATCH(
       if (!nextSolved) {
         const previouslyAccepted = await prisma.comment.findMany({
           where: { threadId: thread.id, isAccepted: true },
-          select: { id: true, authorId: true },
+          select: { id: true, authorId: true, updatedAt: true },
         });
 
         // Çözüm işareti kaldırıldığında daha önce verilen +25 çözüm puanını atomik olarak 1 kez geri düş
         for (const prev of previouslyAccepted) {
           const cleared = await prisma.comment.updateMany({
             where: { id: prev.id, isAccepted: true },
-            data: { isAccepted: false },
+            data: { isAccepted: false, updatedAt: prev.updatedAt },
           });
           if (cleared.count > 0 && prev.authorId !== thread.authorId) {
             await prisma.user
@@ -115,7 +116,7 @@ export async function PATCH(
       }
       const updated = await prisma.thread.update({
         where: { id: thread.id },
-        data: { categoryId: targetCat.id },
+        data: { categoryId: targetCat.id, updatedAt: thread.updatedAt },
       });
       invalidateHomeCache();
       return NextResponse.json({ thread: updated });
@@ -246,6 +247,8 @@ export async function DELETE(
       await prisma.$executeRaw`
         DELETE FROM "ContentReport" WHERE "targetType" = 'THREAD' AND "targetId" = ${thread.id}
       `;
+
+      await deleteNotificationsByThreadSlug(thread.slug);
     } catch {
       // Ek tablo temizleme hatası ana silme işlemini engellemez
     }

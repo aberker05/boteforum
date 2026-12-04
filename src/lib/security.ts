@@ -12,6 +12,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 
 const loginAttempts = new Map<string, RateLimitEntry>();
 const generalRateLimits = new Map<string, { count: number; resetAt: number }>();
+const viewDedupeTimestamps = new Map<string, number>();
 const PRUNE_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_SECURITY_MAP_ENTRIES = 2000;
 let lastPruneTimestamp = Date.now();
@@ -21,7 +22,8 @@ function pruneSecurityMapsIfNeeded(now: number) {
   const shouldPruneBySize =
     loginAttempts.size > MAX_SECURITY_MAP_ENTRIES ||
     generalRateLimits.size > MAX_SECURITY_MAP_ENTRIES ||
-    userActionTimestamps.size > MAX_SECURITY_MAP_ENTRIES;
+    userActionTimestamps.size > MAX_SECURITY_MAP_ENTRIES ||
+    viewDedupeTimestamps.size > MAX_SECURITY_MAP_ENTRIES * 2;
 
   if (!shouldPruneByTime && !shouldPruneBySize) return;
   lastPruneTimestamp = now;
@@ -42,28 +44,36 @@ function pruneSecurityMapsIfNeeded(now: number) {
       userActionTimestamps.delete(k);
     }
   }
+
+  for (const [k, exp] of viewDedupeTimestamps.entries()) {
+    if (now > exp) {
+      viewDedupeTimestamps.delete(k);
+    }
+  }
 }
 
-export function getClientIp(request: Request): string {
+export function getClientIpFromHeaders(headersList: {
+  get(name: string): string | null;
+}): string {
   // 1. Önce uç ağ geçidinin (Vercel / Cloudflare / Nginx) üzerine yazdığı güvenilir başlıkları kontrol et
-  const vercelIp = request.headers.get('x-vercel-forwarded-for');
+  const vercelIp = headersList.get('x-vercel-forwarded-for');
   if (vercelIp) {
     const first = vercelIp.split(',')[0]?.trim();
     if (first) return first;
   }
 
-  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  const cfIp = headersList.get('cf-connecting-ip')?.trim();
   if (cfIp) {
     return cfIp;
   }
 
-  const realIp = request.headers.get('x-real-ip')?.trim();
+  const realIp = headersList.get('x-real-ip')?.trim();
   if (realIp) {
     return realIp;
   }
 
   // 2. Genel vekil zincirinde istemcinin başa sahte IP eklemesini (spoofing) önlemek için son elemanı al
-  const forwarded = request.headers.get('x-forwarded-for');
+  const forwarded = headersList.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded
       .split(',')
@@ -75,6 +85,37 @@ export function getClientIp(request: Request): string {
   }
 
   return 'local-ip';
+}
+
+export function getClientIp(request: Request): string {
+  return getClientIpFromHeaders(request.headers);
+}
+
+export function isPrefetchRequest(headersList: {
+  get(name: string): string | null;
+}): boolean {
+  if (headersList.get('next-router-prefetch') === '1') return true;
+  if (headersList.get('x-middleware-prefetch') === '1') return true;
+  const purpose = (
+    headersList.get('purpose') ||
+    headersList.get('sec-purpose') ||
+    ''
+  ).toLowerCase();
+  return purpose.includes('prefetch') || purpose.includes('preview');
+}
+
+export function shouldCountView(
+  key: string,
+  windowMs = 30 * 60 * 1000
+): boolean {
+  const now = Date.now();
+  pruneSecurityMapsIfNeeded(now);
+  const expiresAt = viewDedupeTimestamps.get(key);
+  if (expiresAt && expiresAt > now) {
+    return false;
+  }
+  viewDedupeTimestamps.set(key, now + windowMs);
+  return true;
 }
 
 export function checkRateLimit(

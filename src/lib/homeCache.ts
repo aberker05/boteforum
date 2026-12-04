@@ -6,6 +6,8 @@ export interface HomeSidebarData {
   topUsers: HomeTopUser[];
   totalUsers: number;
   totalComments: number;
+  totalThreads: number;
+  solvedThreads: number;
 }
 
 export interface CachedHomeThread {
@@ -77,7 +79,7 @@ export async function getHomeSidebarData(): Promise<HomeSidebarData> {
   }
 
   const promise = (async () => {
-    const [categories, topUsers, countsRow] = await Promise.all([
+    const [categories, topUsers, countsRow, totalThreads, solvedThreads] = await Promise.all([
       prisma.category.findMany({
         orderBy: { order: 'asc' },
         include: {
@@ -102,6 +104,8 @@ export async function getHomeSidebarData(): Promise<HomeSidebarData> {
           (SELECT COUNT(*) FROM "User") AS "userCount",
           (SELECT COUNT(*) FROM "Comment") AS "commentCount"
       `,
+      prisma.thread.count(),
+      prisma.thread.count({ where: { isSolved: true } }),
     ]);
 
     const totalUsers = Number(countsRow[0]?.userCount || 0);
@@ -112,6 +116,8 @@ export async function getHomeSidebarData(): Promise<HomeSidebarData> {
       topUsers,
       totalUsers,
       totalComments,
+      totalThreads,
+      solvedThreads,
     };
 
     globalForHomeCache.homeSidebarCache = {
@@ -142,7 +148,7 @@ export async function getCachedHomeThreads(): Promise<CachedHomeThread[]> {
 
   const promise = (async () => {
     const allThreads = await prisma.thread.findMany({
-      take: 80,
+      take: 120,
       include: {
         author: {
           select: {
@@ -172,6 +178,20 @@ export async function getCachedHomeThreads(): Promise<CachedHomeThread[]> {
             userId: true,
           },
         },
+        comments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            createdAt: true,
+            author: {
+              select: {
+                username: true,
+                displayName: true,
+                avatarColor: true,
+              },
+            },
+          },
+        },
         _count: {
           select: { comments: true },
         },
@@ -182,6 +202,7 @@ export async function getCachedHomeThreads(): Promise<CachedHomeThread[]> {
     const cached: CachedHomeThread[] = allThreads.map((t) => {
       const upvoters = t.votes.filter((v) => v.value === 1).map((v) => v.userId);
       const bookmarkers = t.bookmarks.map((b) => b.userId);
+      const latestComment = t.comments[0];
       const lightContent = t.content
         .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[$1 Görsel]')
         .slice(0, 500);
@@ -204,7 +225,12 @@ export async function getCachedHomeThreads(): Promise<CachedHomeThread[]> {
         commentCount: t._count.comments,
         author: t.author,
         category: t.category,
-        lastReply: null,
+        lastReply: latestComment
+          ? {
+              createdAt: latestComment.createdAt,
+              author: latestComment.author,
+            }
+          : null,
       };
     });
 

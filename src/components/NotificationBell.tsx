@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
@@ -22,10 +22,31 @@ export function NotificationBell() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const lastFetchedAtRef = useRef<number>(0);
+  const unauthorizedRef = useRef<boolean>(false);
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (force = false) => {
+    if (unauthorizedRef.current) return;
+    if (
+      !force &&
+      typeof document !== 'undefined' &&
+      document.visibilityState !== 'visible'
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    if (!force && now - lastFetchedAtRef.current < 5000) {
+      return;
+    }
+    lastFetchedAtRef.current = now;
+
     try {
       const res = await fetch('/api/notifications', { cache: 'no-store' });
+      if (res.status === 401) {
+        unauthorizedRef.current = true;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -37,13 +58,22 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 20000);
-    const onFocus = () => fetchNotifications();
+    fetchNotifications(true);
+    const interval = setInterval(() => {
+      fetchNotifications(false);
+    }, 30000);
+    const onFocus = () => fetchNotifications(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications(false);
+      }
+    };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [fetchNotifications]);
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import {
   ArrowLeft,
@@ -16,8 +17,14 @@ import {
   getTechNewsBySlug,
   getAllTechNews,
   getTechNewsComments,
+  incrementTechNewsViews,
 } from '@/lib/techNews';
 import { getCurrentUser } from '@/lib/auth';
+import {
+  getClientIpFromHeaders,
+  isPrefetchRequest,
+  shouldCountView,
+} from '@/lib/security';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { TechNewsComments } from '@/components/TechNewsComments';
@@ -56,11 +63,21 @@ export default async function TechNewsDetailPage({ params }: NewsDetailProps) {
     notFound();
   }
 
-  const [user, comments, allNews] = await Promise.all([
+  const [user, comments, allNews, reqHeaders] = await Promise.all([
     getCurrentUser(),
     getTechNewsComments(item.id),
     getAllTechNews(),
+    headers(),
   ]);
+
+  let displayedViews = Number(item.views);
+  if (!isPrefetchRequest(reqHeaders)) {
+    const viewerKey = user ? `u:${user.id}` : `ip:${getClientIpFromHeaders(reqHeaders)}`;
+    if (shouldCountView(`news:${item.id}:${viewerKey}`)) {
+      incrementTechNewsViews(item.id);
+      displayedViews += 1;
+    }
+  }
   const relatedNews = allNews.filter((n) => n.id !== item.id).slice(0, 3);
   const articleJsonLd = {
     '@context': 'https://schema.org',
@@ -160,7 +177,7 @@ export default async function TechNewsDetailPage({ params }: NewsDetailProps) {
               <span>•</span>
               <span className="inline-flex items-center gap-1">
                 <Eye className="w-3.5 h-3.5" />
-                {item.views} okunma
+                {displayedViews} okunma
               </span>
               <span>•</span>
               <a

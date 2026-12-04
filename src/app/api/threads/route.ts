@@ -9,10 +9,133 @@ import { createNotification, extractMentions } from '@/lib/notifications';
 import { isSafeVideoUrl, formatVideoMarkdown } from '@/lib/videoUtils';
 import {
   checkActionCooldown,
+  checkRateLimit,
+  getClientIp,
   validateContentLength,
   validateMarkdownContent,
   verifyRequestOrigin,
 } from '@/lib/security';
+
+export async function GET(request: Request) {
+  try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`threads-get:${ip}`, 40, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Çok fazla istek gönderildi. Lütfen biraz bekleyin.' },
+        { status: 429 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const rawSkip = Number.parseInt(searchParams.get('skip') || '0', 10);
+    const rawTake = Number.parseInt(searchParams.get('take') || '60', 10);
+    const skip = Number.isFinite(rawSkip) ? Math.min(Math.max(0, rawSkip), 5000) : 0;
+    const take = Number.isFinite(rawTake) ? Math.min(Math.max(1, rawTake), 60) : 60;
+
+    const [user, rows] = await Promise.all([
+      getCurrentUser(),
+      prisma.thread.findMany({
+        skip,
+        take: take + 1,
+        include: {
+          author: {
+            select: {
+              username: true,
+              displayName: true,
+              avatarColor: true,
+              role: true,
+              reputation: true,
+            },
+          },
+          category: {
+            select: {
+              name: true,
+              slug: true,
+              color: true,
+              icon: true,
+            },
+          },
+          votes: {
+            select: {
+              userId: true,
+              value: true,
+            },
+          },
+          bookmarks: {
+            select: {
+              userId: true,
+            },
+          },
+          comments: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              createdAt: true,
+              author: {
+                select: {
+                  username: true,
+                  displayName: true,
+                  avatarColor: true,
+                },
+              },
+            },
+          },
+          _count: {
+            select: { comments: true },
+          },
+        },
+        orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
+      }),
+    ]);
+
+    const hasMore = rows.length > take;
+    const sliced = hasMore ? rows.slice(0, take) : rows;
+
+    const threads = sliced.map((t) => {
+      const upvoters = t.votes.filter((v) => v.value === 1).map((v) => v.userId);
+      const bookmarkers = t.bookmarks.map((b) => b.userId);
+      const latestComment = t.comments[0];
+      const lightContent = t.content
+        .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[$1 Görsel]')
+        .slice(0, 500);
+
+      return {
+        id: t.id,
+        title: t.title,
+        slug: t.slug,
+        content: lightContent,
+        views: t.views,
+        isPinned: t.isPinned,
+        isLocked: t.isLocked,
+        isSolved: t.isSolved,
+        tags: t.tags,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        score: upvoters.length,
+        userVote: user && upvoters.includes(user.id) ? 1 : 0,
+        isBookmarked: !!user && bookmarkers.includes(user.id),
+        commentCount: t._count.comments,
+        author: t.author,
+        category: t.category,
+        lastReply: latestComment
+          ? {
+              createdAt: latestComment.createdAt,
+              author: latestComment.author,
+            }
+          : null,
+      };
+    });
+
+    return NextResponse.json({ threads, hasMore });
+  } catch (error) {
+    console.error('Fetch older threads error:', error);
+    return NextResponse.json(
+      { error: 'Konular yüklenirken bir hata oluştu.' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function POST(request: Request) {
   try {

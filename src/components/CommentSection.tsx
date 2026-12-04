@@ -30,6 +30,7 @@ export interface CommentItem {
   content: string;
   isAccepted: boolean;
   createdAt: string | Date;
+  updatedAt?: string | Date;
   parentId: string | null;
   score: number;
   userVote: number;
@@ -391,8 +392,13 @@ export function CommentSection({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        const nextUpdatedAt = data.comment?.updatedAt || new Date().toISOString();
         setCommentList((prev) =>
-          prev.map((c) => (c.id === commentId ? { ...c, content: trimmed } : c))
+          prev.map((c) =>
+            c.id === commentId
+              ? { ...c, content: trimmed, updatedAt: nextUpdatedAt }
+              : c
+          )
         );
         setEditingId(null);
         setEditContent('');
@@ -514,7 +520,20 @@ export function CommentSection({
             </div>
 
             <div className="flex items-center gap-2 shrink-0 text-xs font-mono text-[#8B949E]">
-              <span>{formatRelativeTime(comment.createdAt)}</span>
+              <span>
+                {formatRelativeTime(comment.createdAt)}
+                {comment.updatedAt &&
+                  new Date(comment.updatedAt).getTime() -
+                    new Date(comment.createdAt).getTime() >
+                    2_000 && (
+                    <span
+                      title={`Son düzenleme: ${formatRelativeTime(comment.updatedAt)}`}
+                      className="ml-1 text-[11px] text-[#8B949E]/80"
+                    >
+                      (düzenlendi)
+                    </span>
+                  )}
+              </span>
               {!isReply && (
                 <a
                   href={`#yorum-${comment.id}`}

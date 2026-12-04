@@ -13,7 +13,10 @@ import {
   getReportById,
   updateReportStatus,
   deleteReportById,
+  ensureReportTable,
 } from '@/lib/reports';
+import { ensurePollTables } from '@/lib/polls';
+import { deleteNotificationsByThreadSlug } from '@/lib/notifications';
 
 export async function GET() {
   try {
@@ -152,17 +155,46 @@ export async function PATCH(request: Request) {
         await prisma.thread
           .delete({ where: { id: report.targetId } })
           .catch(() => null);
+
+        try {
+          await ensurePollTables();
+          const polls = await prisma.$queryRaw<Array<{ id: string }>>`
+            SELECT "id" FROM "ThreadPoll" WHERE "threadId" = ${report.targetId}
+          `;
+          for (const p of polls) {
+            await prisma.$executeRaw`DELETE FROM "ThreadPollVote" WHERE "pollId" = ${p.id}`;
+            await prisma.$executeRaw`DELETE FROM "ThreadPollOption" WHERE "pollId" = ${p.id}`;
+          }
+          await prisma.$executeRaw`DELETE FROM "ThreadPoll" WHERE "threadId" = ${report.targetId}`;
+
+          await ensureReportTable();
+          await prisma.$executeRaw`
+            DELETE FROM "ContentReport"
+            WHERE "targetType" = 'THREAD' AND "targetId" = ${report.targetId} AND "id" != ${reportId}
+          `;
+
+          if (report.threadSlug) {
+            await deleteNotificationsByThreadSlug(report.threadSlug);
+          }
+        } catch {
+          // Ek tablo temizleme hatası ana işlemi engellemez
+        }
       } else if (report.targetType === 'COMMENT') {
         const deletedComment = await prisma.comment
           .delete({ where: { id: report.targetId } })
           .catch(() => null);
         if (deletedComment?.isAccepted) {
-          await prisma.thread
-            .update({
-              where: { id: deletedComment.threadId },
-              data: { isSolved: false },
-            })
-            .catch(() => null);
+          const remainingAccepted = await prisma.comment.count({
+            where: { threadId: deletedComment.threadId, isAccepted: true },
+          });
+          if (remainingAccepted === 0) {
+            await prisma.thread
+              .update({
+                where: { id: deletedComment.threadId },
+                data: { isSolved: false },
+              })
+              .catch(() => null);
+          }
         }
       }
       await updateReportStatus(reportId, 'RESOLVED');

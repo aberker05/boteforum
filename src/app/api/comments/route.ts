@@ -260,7 +260,7 @@ export async function PATCH(request: Request) {
       // Atomik durum geçişi: Eşzamanlı çift istek geldiğinde yalnızca ilk istek (count === 1) işlenir
       const toggled = await prisma.comment.updateMany({
         where: { id: comment.id, isAccepted: comment.isAccepted },
-        data: { isAccepted: newStatus },
+        data: { isAccepted: newStatus, updatedAt: comment.updatedAt },
       });
 
       if (toggled.count === 0) {
@@ -286,13 +286,13 @@ export async function PATCH(request: Request) {
             isAccepted: true,
             id: { not: comment.id },
           },
-          select: { id: true, authorId: true },
+          select: { id: true, authorId: true, updatedAt: true },
         });
 
         for (const prev of otherAccepted) {
           const cleared = await prisma.comment.updateMany({
             where: { id: prev.id, isAccepted: true },
-            data: { isAccepted: false },
+            data: { isAccepted: false, updatedAt: prev.updatedAt },
           });
           if (cleared.count > 0 && prev.authorId !== comment.thread.authorId) {
             await prisma.user
@@ -308,7 +308,7 @@ export async function PATCH(request: Request) {
 
       await prisma.thread.update({
         where: { id: comment.threadId },
-        data: { isSolved: newStatus },
+        data: { isSolved: newStatus, updatedAt: comment.thread.updatedAt },
       });
 
       if (newStatus && comment.authorId !== comment.thread.authorId) {

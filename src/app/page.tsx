@@ -23,8 +23,8 @@ export default async function HomePage({ searchParams }: HomeProps) {
     getAllTechNews(),
   ]);
 
-  const { categories, topUsers, totalUsers, totalComments } = sidebarData;
-  const totalThreads = cachedThreads.length;
+  const { categories, topUsers, totalUsers, totalComments, totalThreads, solvedThreads } =
+    sidebarData;
 
   const formattedThreads = cachedThreads.map((t) => ({
     id: t.id,
@@ -61,9 +61,10 @@ export default async function HomePage({ searchParams }: HomeProps) {
         topUsers={topUsers}
         techNews={lightTechNews}
         stats={{
-          totalThreads,
+          totalThreads: Math.max(totalThreads, cachedThreads.length),
           totalComments,
           totalUsers,
+          solvedThreads,
         }}
         isLoggedIn={!!user}
         canModerate={!!user && (user.role === 'ADMIN' || user.role === 'MODERATOR')}

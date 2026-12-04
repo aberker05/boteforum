@@ -934,12 +934,9 @@ export const getTechNewsBySlug = cache(async function getTechNewsBySlugImpl(
       (n) => n.slug === slug
     );
     if (cached) {
-      prisma.$executeRaw`
-        UPDATE "TechNews" SET "views" = "views" + 1 WHERE "id" = ${cached.id}
-      `.catch(() => {});
       return {
         ...cached,
-        views: Number(cached.views) + 1,
+        views: Number(cached.views),
       };
     }
   }
@@ -957,10 +954,6 @@ export const getTechNewsBySlug = cache(async function getTechNewsBySlugImpl(
   }
 
   if (!items[0]) return null;
-
-  prisma.$executeRaw`
-    UPDATE "TechNews" SET "views" = "views" + 1 WHERE "id" = ${items[0].id}
-  `.catch(() => {});
 
   const normalizedCategory =
     items[0].category === 'Eğitim Teknolojileri (BÖTE)'
@@ -980,9 +973,21 @@ export const getTechNewsBySlug = cache(async function getTechNewsBySlugImpl(
       category: normalizedCategory,
     }),
     videoUrl: resolveNewsVideoUrl(items[0]),
-    views: Number(items[0].views) + 1,
+    views: Number(items[0].views),
   };
 });
+
+export function incrementTechNewsViews(id: string): void {
+  if (globalForTechNews.techNewsListCache) {
+    const target = globalForTechNews.techNewsListCache.data.find((n) => n.id === id);
+    if (target) {
+      target.views = Number(target.views) + 1;
+    }
+  }
+  prisma.$executeRaw`
+    UPDATE "TechNews" SET "views" = "views" + 1 WHERE "id" = ${id}
+  `.catch(() => {});
+}
 
 export async function createTechNews(input: {
   title: string;

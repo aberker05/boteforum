@@ -46,6 +46,7 @@ interface SearchIndexData {
     title: string;
     slug: string;
     excerpt: string;
+    matchedAnchor?: string;
     tags: string;
     isSolved: boolean;
     hasVideo?: boolean;
@@ -132,7 +133,9 @@ export function Navbar({
   // Canlı arama önerileri (Autocomplete) durumları
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [searchIndex, setSearchIndex] = useState<SearchIndexData | null>(null);
+  const [remoteResults, setRemoteResults] = useState<SearchIndexData | null>(null);
   const [loadingIndex, setLoadingIndex] = useState(false);
+  const [loadingRemote, setLoadingRemote] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -485,9 +488,45 @@ export function Navbar({
     }
   };
 
-  // Kullanıcı yazdıkça eşleşen önerileri 0ms gecikmeyle hesapla
+  // 2+ karakter aramalarda tam kapsamlı sunucu aramasıyla (tüm konular, yorumlar, tüm üyeler) birleştir
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!suggestionsOpen || trimmed.length < 2) {
+      setRemoteResults(null);
+      setLoadingRemote(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingRemote(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data: SearchIndexData = await res.json();
+          setRemoteResults(data);
+        }
+      } catch {
+        // İptal edilen veya başarısız olan ara sorguyu sessizce geç
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingRemote(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, suggestionsOpen]);
+
+  // Kullanıcı yazdıkça eşleşen önerileri 0ms yerel indeks + derin sunucu aramasıyla birleştir
   const filteredResults = useMemo(() => {
-    if (!searchIndex) {
+    if (!searchIndex && !remoteResults) {
       return {
         threads: [],
         categories: [],
@@ -501,7 +540,9 @@ export function Navbar({
     const q = searchQuery.trim();
     const normQ = normalizeSearchText(q);
 
-    const threads = !normQ
+    const localThreads = !searchIndex
+      ? []
+      : !normQ
       ? searchIndex.threads.slice(0, 4)
       : searchIndex.threads
           .filter(
@@ -510,44 +551,98 @@ export function Navbar({
               matchesSearch(t.tags, normQ) ||
               matchesSearch(t.category.name, normQ) ||
               matchesSearch(t.excerpt, normQ) ||
-              matchesSearch(t.author.displayName, normQ)
+              matchesSearch(t.author.displayName, normQ) ||
+              matchesSearch(t.author.username, normQ)
           )
           .slice(0, 5);
 
-    const categories = !normQ
-      ? []
-      : searchIndex.categories
-          .filter(
-            (c) =>
-              matchesSearch(c.name, normQ) ||
-              matchesSearch(c.description, normQ)
-          )
-          .slice(0, 3);
+    const mergedThreadMap = new Map<string, SearchIndexData['threads'][number]>();
+    if (normQ && remoteResults) {
+      for (const rt of remoteResults.threads) {
+        mergedThreadMap.set(rt.id, rt);
+      }
+    }
+    for (const lt of localThreads) {
+      if (!mergedThreadMap.has(lt.id)) {
+        mergedThreadMap.set(lt.id, lt);
+      }
+    }
+    const threads = Array.from(mergedThreadMap.values()).slice(0, 6);
 
-    const tags = !normQ
+    const localCategories =
+      !searchIndex || !normQ
+        ? []
+        : searchIndex.categories
+            .filter(
+              (c) =>
+                matchesSearch(c.name, normQ) ||
+                matchesSearch(c.description, normQ)
+            )
+            .slice(0, 3);
+    const mergedCategoryMap = new Map<
+      string,
+      SearchIndexData['categories'][number]
+    >();
+    if (normQ && remoteResults) {
+      for (const rc of remoteResults.categories) mergedCategoryMap.set(rc.id, rc);
+    }
+    for (const lc of localCategories) {
+      if (!mergedCategoryMap.has(lc.id)) mergedCategoryMap.set(lc.id, lc);
+    }
+    const categories = Array.from(mergedCategoryMap.values()).slice(0, 3);
+
+    const localTags = !searchIndex
+      ? []
+      : !normQ
       ? searchIndex.tags.slice(0, 6)
       : searchIndex.tags
           .filter((t) => matchesSearch(t.tag, normQ))
           .slice(0, 5);
+    const mergedTagMap = new Map<string, { tag: string; count: number }>();
+    if (normQ && remoteResults) {
+      for (const rt of remoteResults.tags) mergedTagMap.set(rt.tag, rt);
+    }
+    for (const lt of localTags) {
+      if (!mergedTagMap.has(lt.tag)) mergedTagMap.set(lt.tag, lt);
+    }
+    const tags = Array.from(mergedTagMap.values()).slice(0, 5);
 
-    const news = !normQ
-      ? []
-      : searchIndex.news
-          .filter(
-            (n) =>
-              matchesSearch(n.title, normQ) || matchesSearch(n.category, normQ)
-          )
-          .slice(0, 2);
+    const localNews =
+      !searchIndex || !normQ
+        ? []
+        : searchIndex.news
+            .filter(
+              (n) =>
+                matchesSearch(n.title, normQ) || matchesSearch(n.category, normQ)
+            )
+            .slice(0, 2);
+    const mergedNewsMap = new Map<string, SearchIndexData['news'][number]>();
+    if (normQ && remoteResults) {
+      for (const rn of remoteResults.news) mergedNewsMap.set(rn.id, rn);
+    }
+    for (const ln of localNews) {
+      if (!mergedNewsMap.has(ln.id)) mergedNewsMap.set(ln.id, ln);
+    }
+    const news = Array.from(mergedNewsMap.values()).slice(0, 3);
 
-    const users = !normQ
-      ? []
-      : searchIndex.users
-          .filter(
-            (u) =>
-              matchesSearch(u.displayName, normQ) ||
-              matchesSearch(u.username, normQ)
-          )
-          .slice(0, 3);
+    const localUsers =
+      !searchIndex || !normQ
+        ? []
+        : searchIndex.users
+            .filter(
+              (u) =>
+                matchesSearch(u.displayName, normQ) ||
+                matchesSearch(u.username, normQ)
+            )
+            .slice(0, 3);
+    const mergedUserMap = new Map<string, SearchIndexData['users'][number]>();
+    if (normQ && remoteResults) {
+      for (const ru of remoteResults.users) mergedUserMap.set(ru.id, ru);
+    }
+    for (const lu of localUsers) {
+      if (!mergedUserMap.has(lu.id)) mergedUserMap.set(lu.id, lu);
+    }
+    const users = Array.from(mergedUserMap.values()).slice(0, 4);
 
     const flatList: SuggestionItem[] = [
       ...threads.map((t) => ({
@@ -562,7 +657,7 @@ export function Navbar({
         hasVideo: t.hasVideo,
         hasCode: t.hasCode,
         hasImage: t.hasImage,
-        href: `/konu/${t.slug}`,
+        href: `/konu/${t.slug}${t.matchedAnchor || ''}`,
         fillText: t.title,
       })),
       ...categories.map((c) => ({
@@ -608,7 +703,7 @@ export function Navbar({
     ];
 
     return { threads, categories, tags, news, users, flatList };
-  }, [searchIndex, searchQuery]);
+  }, [searchIndex, remoteResults, searchQuery]);
 
   // Satır içi otomatik tamamlama ipucu (inline ghost text / hızlı tamamlama kelimesi)
   const autoCompleteHint = useMemo(() => {
@@ -803,9 +898,10 @@ export function Navbar({
         )}
 
         {/* Öneri Listesi */}
-        {loadingIndex && !searchIndex ? (
+        {(loadingIndex && !searchIndex) ||
+        (flatList.length === 0 && loadingRemote) ? (
           <div className="p-4 text-center text-xs font-mono text-[#8B949E]">
-            İndeks taranıyor...
+            Tüm konular ve yanıtlar taranıyor...
           </div>
         ) : flatList.length === 0 ? (
           <div className="p-4 text-center space-y-1">

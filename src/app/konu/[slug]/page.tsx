@@ -1,6 +1,7 @@
 import React, { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import {
   Eye,
@@ -31,6 +32,11 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { getPollByThreadId } from '@/lib/polls';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { formatRelativeTime } from '@/lib/utils';
+import {
+  getClientIpFromHeaders,
+  isPrefetchRequest,
+  shouldCountView,
+} from '@/lib/security';
 
 interface ThreadDetailProps {
   params: Promise<{ slug: string }>;
@@ -114,7 +120,7 @@ export async function generateMetadata({
 
 export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
   const { slug } = await params;
-  const [user, thread, allCategories] = await Promise.all([
+  const [user, thread, allCategories, reqHeaders] = await Promise.all([
     getCurrentUser(),
     getThreadBySlug(slug),
     prisma.category.findMany({
@@ -125,16 +131,24 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
         color: true,
       },
     }),
+    headers(),
   ]);
 
   if (!thread) {
     notFound();
   }
 
-  // Görüntülenme sayısını arka planda artır (updatedAt alanını bozmadan yalnızca views artırılır)
-  prisma.$executeRaw`
-    UPDATE "Thread" SET "views" = "views" + 1 WHERE "id" = ${thread.id}
-  `.catch(() => {});
+  // Ön yükleme (prefetch) ve art arda sayfa yenilemelerini (F5) hariç tutarak tekil görüntülenme artır
+  let displayedViews = thread.views;
+  if (!isPrefetchRequest(reqHeaders)) {
+    const viewerKey = user ? `u:${user.id}` : `ip:${getClientIpFromHeaders(reqHeaders)}`;
+    if (shouldCountView(`thread:${thread.id}:${viewerKey}`)) {
+      displayedViews += 1;
+      prisma.$executeRaw`
+        UPDATE "Thread" SET "views" = "views" + 1 WHERE "id" = ${thread.id}
+      `.catch(() => {});
+    }
+  }
 
   const [threadPoll, relatedThreads] = await Promise.all([
     getPollByThreadId(thread.id, user?.id),
@@ -181,6 +195,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     content: c.content,
     isAccepted: c.isAccepted,
     createdAt: c.createdAt,
+    updatedAt: c.updatedAt,
     parentId: c.parentId,
     score: c.votes.filter((v) => v.value === 1).length,
     userVote:
@@ -189,6 +204,14 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
         : 0,
     author: c.author,
   }));
+
+  const latestCommentMs = thread.comments.reduce(
+    (max, c) => Math.max(max, new Date(c.createdAt).getTime()),
+    0
+  );
+  const isThreadEdited =
+    new Date(thread.updatedAt).getTime() >
+    Math.max(new Date(thread.createdAt).getTime(), latestCommentMs) + 3_000;
 
   const acceptedComment = formattedComments.find((c) => c.isAccepted);
   const authorLevel = getUserLevelInfo(thread.author.reputation);
@@ -402,10 +425,18 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[#10B981]" />
                   {formatRelativeTime(thread.createdAt)}
+                  {isThreadEdited && (
+                    <span
+                      title={`Son düzenleme: ${formatRelativeTime(thread.updatedAt)}`}
+                      className="text-[11px] text-[#8B949E]/80"
+                    >
+                      (düzenlendi)
+                    </span>
+                  )}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Eye className="w-3.5 h-3.5 text-[#F59E0B]" />
-                  {thread.views + 1} görüntü
+                  {displayedViews} görüntü
                 </span>
               </div>
             </div>

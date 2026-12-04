@@ -149,6 +149,20 @@ export async function clearAllNotifications(userId: string) {
   `;
 }
 
+export async function deleteNotificationsByThreadSlug(slug: string) {
+  if (!slug) return;
+  await ensureNotificationTable();
+  const exactLink = `/konu/${slug}`;
+  const hashPattern = `/konu/${slug}#%`;
+  const queryPattern = `/konu/${slug}?%`;
+  await prisma.$executeRaw`
+    DELETE FROM "Notification"
+    WHERE "link" = ${exactLink}
+       OR "link" LIKE ${hashPattern}
+       OR "link" LIKE ${queryPattern}
+  `;
+}
+
 /**
  * Metin içerisindeki @kullanici_adi etiketlerini ayıklar (en fazla 5 kullanıcı).
  */
