@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Bold,
   Italic,
@@ -18,13 +18,50 @@ import {
   Trash2,
   Film,
   Plus,
+  AtSign,
+  Award,
 } from 'lucide-react';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { UserAvatar } from './UserAvatar';
+import { matchesSearch } from '@/lib/utils';
 import {
   parseVideoSource,
   formatVideoMarkdown,
   extractVideosFromMarkdown,
 } from '@/lib/videoUtils';
+
+interface MentionUserOption {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarColor: string;
+  reputation: number;
+  role: string;
+}
+
+let cachedMentionUsers: MentionUserOption[] | null = null;
+let mentionUsersFetchPromise: Promise<MentionUserOption[]> | null = null;
+
+async function loadInitialMentionUsers(): Promise<MentionUserOption[]> {
+  if (cachedMentionUsers) return cachedMentionUsers;
+  if (mentionUsersFetchPromise) return mentionUsersFetchPromise;
+
+  mentionUsersFetchPromise = fetch('/api/search')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      const list: MentionUserOption[] = Array.isArray(data?.users) ? data.users : [];
+      if (list.length > 0) {
+        cachedMentionUsers = list;
+      }
+      return list;
+    })
+    .catch(() => [])
+    .finally(() => {
+      mentionUsersFetchPromise = null;
+    });
+
+  return mentionUsersFetchPromise;
+}
 
 const ALLOWED_IMAGE_MIME_TYPES = [
   'image/png',
@@ -103,8 +140,101 @@ export function MarkdownEditor({
   const [quickVideoUrl, setQuickVideoUrl] = useState('');
   const [quickVideoTitle, setQuickVideoTitle] = useState('');
   const [quickVideoSource, setQuickVideoSource] = useState('');
+  const [mentionState, setMentionState] = useState<{
+    query: string;
+    startIndex: number;
+    endIndex: number;
+  } | null>(null);
+  const [mentionPool, setMentionPool] = useState<MentionUserOption[]>(
+    cachedMentionUsers || []
+  );
+  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const detectMentionTrigger = (text: string, caretPos: number) => {
+    const before = text.slice(0, caretPos);
+    const match = /(?:^|\s)@([a-zA-Z0-9_]{0,24})$/.exec(before);
+    if (!match) {
+      setMentionState(null);
+      return;
+    }
+    const query = match[1];
+    const startIndex = caretPos - query.length - 1;
+    setMentionState({ query, startIndex, endIndex: caretPos });
+    setMentionActiveIdx(0);
+    if (!cachedMentionUsers) {
+      loadInitialMentionUsers().then((users) => {
+        if (users.length > 0) setMentionPool(users);
+      });
+    } else if (mentionPool.length === 0) {
+      setMentionPool(cachedMentionUsers);
+    }
+  };
+
+  useEffect(() => {
+    if (!mentionState || mentionState.query.length < 2) return;
+    const q = mentionState.query;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remoteUsers: MentionUserOption[] = Array.isArray(data?.users)
+          ? data.users
+          : [];
+        if (remoteUsers.length > 0) {
+          setMentionPool((prev) => {
+            const map = new Map<string, MentionUserOption>();
+            for (const u of prev) map.set(u.id, u);
+            for (const u of remoteUsers) map.set(u.id, u);
+            const merged = Array.from(map.values());
+            cachedMentionUsers = merged;
+            return merged;
+          });
+        }
+      } catch {
+        // İptal edilen ara isteği sessizce geç
+      }
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [mentionState]);
+
+  const mentionCandidates = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.trim();
+    if (!q) return mentionPool.slice(0, 5);
+    return mentionPool
+      .filter(
+        (u) => matchesSearch(u.username, q) || matchesSearch(u.displayName, q)
+      )
+      .slice(0, 6);
+  }, [mentionState, mentionPool]);
+
+  const insertMentionUser = (selected: MentionUserOption) => {
+    if (!mentionState) return;
+    const insertion = `@${selected.username} `;
+    const nextValue =
+      value.slice(0, mentionState.startIndex) +
+      insertion +
+      value.slice(mentionState.endIndex);
+    onChange(nextValue);
+    setMentionState(null);
+    const nextPos = mentionState.startIndex + insertion.length;
+    setTimeout(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
+      }
+    }, 0);
+  };
 
   const embeddedImageMatches =
     value.match(/data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+/gi) || [];
@@ -209,6 +339,33 @@ export function MarkdownEditor({
   // Editör içi geliştirici klavye kısayolları (Ctrl+Enter gönder, Ctrl+B kalın, Ctrl+I italik, Ctrl+E kod, Tab girinti)
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = e.ctrlKey || e.metaKey;
+
+    if (mentionState && mentionCandidates.length > 0 && !mod && !e.altKey) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setMentionActiveIdx((prev) => (prev + 1) % mentionCandidates.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionActiveIdx((prev) =>
+          prev <= 0 ? mentionCandidates.length - 1 : prev - 1
+        );
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const chosen =
+          mentionCandidates[mentionActiveIdx] || mentionCandidates[0];
+        if (chosen) insertMentionUser(chosen);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMentionState(null);
+        return;
+      }
+    }
 
     if (mod && e.key === 'Enter') {
       e.preventDefault();
@@ -455,6 +612,29 @@ export function MarkdownEditor({
             >
               <ImageIcon className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              title="Üye Etiketle (@kullanici)"
+              onClick={() => {
+                const el = textareaRef.current;
+                const pos = el ? el.selectionStart : value.length;
+                const needSpace = pos > 0 && !/\s/.test(value[pos - 1]);
+                const insertStr = needSpace ? ' @' : '@';
+                const nextVal = value.slice(0, pos) + insertStr + value.slice(pos);
+                const nextCaret = pos + insertStr.length;
+                onChange(nextVal);
+                detectMentionTrigger(nextVal, nextCaret);
+                setTimeout(() => {
+                  if (el) {
+                    el.focus();
+                    el.setSelectionRange(nextCaret, nextCaret);
+                  }
+                }, 0);
+              }}
+              className="p-1.5 rounded-md text-[#8B949E] hover:text-[#10B981] hover:bg-[#0D0F12] transition-colors cursor-pointer"
+            >
+              <AtSign className="w-4 h-4" />
+            </button>
 
             <input
               ref={fileInputRef}
@@ -547,13 +727,75 @@ export function MarkdownEditor({
         </div>
       )}
 
+      {/* @kullanici Otomatik Tamamlama Menüsü */}
+      {tab === 'write' && mentionState && mentionCandidates.length > 0 && (
+        <div className="border-b border-[#232730] bg-[#15181E] px-2.5 py-2 space-y-1.5">
+          <div className="flex items-center justify-between px-1 text-[10px] font-mono text-[#8B949E]">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#10B981]">
+              <AtSign className="w-3 h-3" />
+              ÜYE ETİKETLE ({mentionState.query ? `@${mentionState.query}` : 'önerilenler'})
+            </span>
+            <span>[↑↓ Seç • Tab/Enter Ekle • Esc Kapat]</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {mentionCandidates.map((u, idx) => {
+              const isSelected = idx === mentionActiveIdx;
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    insertMentionUser(u);
+                  }}
+                  onMouseEnter={() => setMentionActiveIdx(idx)}
+                  className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#10B981]/15 border-[#10B981] text-[#E6EDF3]'
+                      : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
+                  }`}
+                >
+                  <UserAvatar
+                    name={u.displayName}
+                    avatar={u.avatarColor}
+                    className="w-5 h-5 rounded-sm text-[10px]"
+                  />
+                  <span className="font-semibold text-[#E6EDF3]">
+                    {u.displayName}
+                  </span>
+                  <span className="font-mono text-[11px] text-[#10B981]">
+                    @{u.username}
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-0.5 font-mono text-[10px] text-[#F59E0B]">
+                    <Award className="w-2.5 h-2.5" />
+                    {u.reputation}p
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Editör / Önizleme Alanı */}
       {tab === 'write' ? (
         <textarea
           ref={textareaRef}
           rows={rows}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            const nextText = e.target.value;
+            const caret = e.target.selectionStart ?? nextText.length;
+            onChange(nextText);
+            detectMentionTrigger(nextText, caret);
+          }}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            detectMentionTrigger(el.value, el.selectionStart ?? 0);
+          }}
+          onBlur={() => {
+            setTimeout(() => setMentionState(null), 150);
+          }}
           onKeyDown={handleEditorKeyDown}
           onPaste={handlePaste}
           onDragOver={(e) => {
@@ -672,6 +914,7 @@ export function MarkdownEditor({
 
       <div className="px-3.5 py-2 border-t border-[#232730] bg-[#15181E] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8B949E]">
         <span>
+          <strong className="text-[#E6EDF3]">@</strong> üye etiketle •{' '}
           <strong className="text-[#E6EDF3]">Ctrl+Enter</strong> gönder •{' '}
           <strong className="text-[#E6EDF3]">Ctrl+B</strong> kalın •{' '}
           <strong className="text-[#E6EDF3]">Ctrl+E</strong> kod •{' '}

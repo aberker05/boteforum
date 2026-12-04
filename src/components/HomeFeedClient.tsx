@@ -1811,14 +1811,17 @@ export function HomeFeedClient({
                 ÇÖZÜLEN
               </p>
             </div>
-            <div className="p-2.5 rounded-md bg-[#0D0F12] border border-[#232730]">
+            <Link
+              href="/uyeler"
+              className="p-2.5 rounded-md bg-[#0D0F12] border border-[#232730] hover:border-[#F59E0B]/50 transition-colors block"
+            >
               <p className="text-base font-bold text-[#F59E0B] tabular-nums">
                 {stats.totalUsers}
               </p>
               <p className="text-[10px] text-[#8B949E] uppercase">
-                ÜYE
+                ÜYE →
               </p>
-            </div>
+            </Link>
           </div>
         </div>
 
@@ -1863,9 +1866,17 @@ export function HomeFeedClient({
 
         {/* En Aktif Katkıda Bulunanlar */}
         <div className="rounded-md border border-[#232730] bg-[#15181E] p-3.5">
-          <h3 className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#8B949E] mb-2.5 flex items-center gap-1.5">
-            <Award className="w-3.5 h-3.5 text-[#F59E0B]" /> İTİBAR LİDERLERİ
-          </h3>
+          <div className="flex items-center justify-between mb-2.5 font-mono">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-[#8B949E] flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-[#F59E0B]" /> İTİBAR LİDERLERİ
+            </h3>
+            <Link
+              href="/uyeler"
+              className="text-[11px] font-semibold text-[#10B981] hover:underline"
+            >
+              Tüm Üyeler →
+            </Link>
+          </div>
           <div className="space-y-2.5">
             {topUsers.map((u, idx) => (
               <Link

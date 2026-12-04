@@ -117,9 +117,12 @@ export default async function TechNewsDetailPage({ params }: NewsDetailProps) {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          {user && (user.role === 'ADMIN' || user.role === 'MODERATOR') && (
-            <TechNewsDetailActions item={item} />
-          )}
+          <TechNewsDetailActions
+            item={item}
+            canEdit={
+              Boolean(user && (user.role === 'ADMIN' || user.role === 'MODERATOR'))
+            }
+          />
         </div>
       </div>
 

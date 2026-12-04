@@ -18,6 +18,7 @@ import {
   Activity,
   Sparkles,
   ArrowDownRight,
+  BookOpen,
 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -212,6 +213,13 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
   const isThreadEdited =
     new Date(thread.updatedAt).getTime() >
     Math.max(new Date(thread.createdAt).getTime(), latestCommentMs) + 3_000;
+
+  const cleanBodyWords = thread.content
+    .replace(/data:(?:image|video)\/[a-zA-Z0-9.+-]+;base64,[a-zA-Z0-9+/=]+/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const estimatedReadMinutes = Math.max(1, Math.ceil(cleanBodyWords / 200));
 
   const acceptedComment = formattedComments.find((c) => c.isAccepted);
   const authorLevel = getUserLevelInfo(thread.author.reputation);
@@ -438,6 +446,10 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
                   <Eye className="w-3.5 h-3.5 text-[#F59E0B]" />
                   {displayedViews} görüntü
                 </span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  <BookOpen className="w-3.5 h-3.5 text-[#8B949E]" />
+                  ~{estimatedReadMinutes} dk okuma
+                </span>
               </div>
             </div>
 
@@ -557,7 +569,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
               </div>
               <div className="p-2 rounded-md bg-[#0D0F12] border border-[#232730]">
                 <p className="text-base font-bold text-[#10B981] tabular-nums">
-                  {thread.views + 1}
+                  {displayedViews}
                 </p>
                 <p className="text-[10px] text-[#8B949E] uppercase">
                   OKUNMA

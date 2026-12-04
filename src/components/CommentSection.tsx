@@ -15,6 +15,8 @@ import {
   Quote,
   Award,
   ArrowUpDown,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { VoteButtons } from './VoteButtons';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -252,10 +254,42 @@ export function CommentSection({
   const [editContent, setEditContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   useEffect(() => {
     setCommentList(initialComments);
   }, [initialComments]);
+
+  useEffect(() => {
+    const syncHashHighlight = () => {
+      if (typeof window === 'undefined') return;
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#yorum-')) {
+        setHighlightedId(hash.slice('#yorum-'.length));
+      }
+    };
+    syncHashHighlight();
+    window.addEventListener('hashchange', syncHashHighlight);
+    return () => window.removeEventListener('hashchange', syncHashHighlight);
+  }, []);
+
+  const handleCopyCommentLink = async (commentId: string) => {
+    if (typeof window === 'undefined') return;
+    const hash = `#yorum-${commentId}`;
+    const fullUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    window.history.replaceState(null, '', hash);
+    setHighlightedId(commentId);
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedCommentId(commentId);
+      setTimeout(() => {
+        setCopiedCommentId((curr) => (curr === commentId ? null : curr));
+      }, 2000);
+    } catch {
+      // Clipboard izin hatası olursa sessizce geç
+    }
+  };
 
   const rootComments = useMemo(() => {
     const roots = commentList.filter((c) => !c.parentId);
@@ -436,11 +470,17 @@ export function CommentSection({
       <div
         key={comment.id}
         id={`yorum-${comment.id}`}
-        className={isReply ? 'mt-3 ml-2.5 sm:ml-9 border-l-2 border-[#232730] pl-2.5 sm:pl-4' : 'scroll-mt-24'}
+        className={
+          isReply
+            ? 'mt-3 ml-2.5 sm:ml-9 border-l-2 border-[#232730] pl-2.5 sm:pl-4 scroll-mt-24'
+            : 'scroll-mt-24'
+        }
       >
         <div
-          className={`rounded-md border p-3.5 sm:p-4 transition-colors ${
-            comment.isAccepted
+          className={`rounded-md border p-3.5 sm:p-4 transition-all ${
+            highlightedId === comment.id
+              ? 'bg-[#10B981]/8 border-[#10B981] ring-1 ring-[#10B981]/45'
+              : comment.isAccepted
               ? 'bg-[#10B981]/5 border-[#10B981]/50'
               : 'bg-[#15181E] border-[#232730]'
           }`}
@@ -534,15 +574,27 @@ export function CommentSection({
                     </span>
                   )}
               </span>
-              {!isReply && (
-                <a
-                  href={`#yorum-${comment.id}`}
-                  className="px-1.5 py-0.5 rounded-sm bg-[#0D0F12] border border-[#232730] text-[11px] font-mono font-semibold text-[#8B949E] hover:text-[#10B981]"
-                  title="Mesaj Bağlantısı"
-                >
-                  #{postIndex}
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={() => handleCopyCommentLink(comment.id)}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                  copiedCommentId === comment.id
+                    ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                    : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/40'
+                }`}
+                title="Bu yanıtın doğrudan bağlantısını kopyala"
+              >
+                {copiedCommentId === comment.id ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>Kopyalandı</span>
+                  </>
+                ) : isReply ? (
+                  <Link2 className="w-3 h-3" />
+                ) : (
+                  <span>#{postIndex}</span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -691,12 +743,11 @@ export function CommentSection({
                   {actionError}
                 </div>
               )}
-              <textarea
+              <MarkdownEditor
                 rows={3}
                 value={replyContent}
-                onChange={(e) => setReplyContent(e.target.value)}
-                placeholder={`@${comment.author.username} kullanıcısına yanıt yazın...`}
-                className="w-full p-3 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                onChange={setReplyContent}
+                placeholder={`@${comment.author.username} kullanıcısına yanıt yazın... (@ ile etiketleyebilirsiniz)`}
               />
               <div className="mt-2 flex justify-end gap-2">
                 <button

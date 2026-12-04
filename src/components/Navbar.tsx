@@ -8,6 +8,7 @@ import {
   PlusCircle,
   LogOut,
   User as UserIcon,
+  Users,
   Bookmark,
   Sparkles,
   Award,
@@ -1090,6 +1091,15 @@ export function Navbar({
               <span className="hidden md:inline">Gündem</span>
             </Link>
 
+            <Link
+              href="/uyeler"
+              prefetch={true}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono font-medium border border-[#232730] bg-[#15181E] text-[#E6EDF3] hover:border-[#10B981]/60 hover:text-[#10B981] transition-colors"
+            >
+              <Users className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <span className="hidden lg:inline">Üyeler</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setShortcutsModalOpen(true)}
@@ -1178,6 +1188,15 @@ export function Navbar({
                         >
                           <UserIcon className="w-3.5 h-3.5 text-[#8B949E]" />
                           Profilim & Rozetler
+                        </Link>
+                        <Link
+                          href="/uyeler"
+                          prefetch={true}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#E6EDF3] hover:bg-[#0D0F12] transition-colors"
+                        >
+                          <Users className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          Topluluk & Liderlik
                         </Link>
                         {user.role === 'ADMIN' && (
                           <Link

@@ -2,15 +2,22 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Edit2, Trash2, Sparkles, X } from 'lucide-react';
+import { Edit2, Trash2, Sparkles, X, Share2, Check } from 'lucide-react';
 import { TechNewsItem, TECH_NEWS_CATEGORIES } from '@/lib/techNews';
 import { MarkdownEditor } from './MarkdownEditor';
 import { TechNewsCoverPicker } from './TechNewsCover';
 import { TopicVideoPicker } from './VideoEmbed';
 
-export function TechNewsDetailActions({ item }: { item: TechNewsItem }) {
+export function TechNewsDetailActions({
+  item,
+  canEdit = false,
+}: {
+  item: TechNewsItem;
+  canEdit?: boolean;
+}) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [title, setTitle] = useState(item.title);
   const [category, setCategory] = useState(item.category);
   const [badgeColor, setBadgeColor] = useState(
@@ -90,46 +97,97 @@ export function TechNewsDetailActions({ item }: { item: TechNewsItem }) {
     }
   };
 
+  const handleShare = async () => {
+    if (typeof window === 'undefined') return;
+    const shareUrl = window.location.href;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: item.title,
+          text: item.summary,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Kullanıcı paylaşım penceresini kapatırsa veya desteklenmezse kopyalamaya düş
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <>
-      <div className="flex items-center gap-2 font-mono">
+      <div className="flex flex-wrap items-center gap-2 font-mono">
         <button
           type="button"
-          disabled={loading}
-          onClick={() => {
-            setTitle(item.title);
-            setCategory(item.category);
-            setBadgeColor(
-              item.badgeColor ||
-                TECH_NEWS_CATEGORIES.find((c) => c.name === item.category)
-                  ?.color ||
-                '#10b981'
-            );
-            setSummary(item.summary);
-            setContent(item.content);
-            setSource(item.source);
-            setReadTime(item.readTime);
-            setImageUrl(item.imageUrl || '');
-            setVideoUrl(item.videoUrl || '');
-            setIsFeatured(Number(item.isFeatured) === 1);
-            setError('');
-            setEditOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-[#232730] text-[#10B981] hover:border-[#10B981]/60 transition-colors cursor-pointer"
+          onClick={handleShare}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+            copied
+              ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+              : 'bg-[#15181E] border-[#232730] text-[#E6EDF3] hover:border-[#10B981]/60 hover:text-[#10B981]'
+          }`}
+          title="Haberi Paylaş veya Bağlantıyı Kopyala"
         >
-          <Edit2 className="w-3.5 h-3.5" />
-          Haberi Düzenle
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5" />
+              <span>Bağlantı Kopyalandı</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="w-3.5 h-3.5 text-[#10B981]" />
+              <span>Paylaş</span>
+            </>
+          )}
         </button>
 
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleDelete}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Haberi Sil
-        </button>
+        {canEdit && (
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setTitle(item.title);
+                setCategory(item.category);
+                setBadgeColor(
+                  item.badgeColor ||
+                    TECH_NEWS_CATEGORIES.find((c) => c.name === item.category)
+                      ?.color ||
+                    '#10b981'
+                );
+                setSummary(item.summary);
+                setContent(item.content);
+                setSource(item.source);
+                setReadTime(item.readTime);
+                setImageUrl(item.imageUrl || '');
+                setVideoUrl(item.videoUrl || '');
+                setIsFeatured(Number(item.isFeatured) === 1);
+                setError('');
+                setEditOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-[#232730] text-[#10B981] hover:border-[#10B981]/60 transition-colors cursor-pointer"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              Haberi Düzenle
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleDelete}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#15181E] border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Haberi Sil
+            </button>
+          </>
+        )}
       </div>
 
       {editOpen && (

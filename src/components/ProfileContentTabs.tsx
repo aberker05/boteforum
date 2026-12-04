@@ -190,7 +190,7 @@ export function ProfileContentTabs({
             comments.map((c) => (
               <Link
                 key={c.id}
-                href={`/konu/${c.threadSlug}#yorumlar`}
+                href={`/konu/${c.threadSlug}#yorum-${c.id}`}
                 className="group block rounded-md border border-[#232730] bg-[#15181E] p-4 hover:border-[#10B981]/55 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">

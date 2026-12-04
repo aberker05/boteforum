@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -147,6 +148,254 @@ function InlineCodeCopy({ children }: { children: React.ReactNode }) {
   );
 }
 
+const CODE_KEYWORDS = new Set([
+  'import', 'export', 'from', 'default', 'const', 'let', 'var', 'function',
+  'async', 'await', 'return', 'if', 'else', 'elif', 'for', 'while', 'do',
+  'switch', 'case', 'break', 'continue', 'try', 'catch', 'except', 'finally',
+  'throw', 'raise', 'new', 'delete', 'typeof', 'instanceof', 'in', 'of',
+  'class', 'extends', 'implements', 'interface', 'type', 'enum', 'namespace',
+  'public', 'private', 'protected', 'readonly', 'static', 'abstract', 'override',
+  'def', 'lambda', 'yield', 'with', 'as', 'pass', 'global', 'nonlocal',
+  'package', 'using', 'struct', 'fn', 'mut', 'pub', 'impl', 'trait', 'match',
+  'where', 'select', 'insert', 'into', 'values', 'update', 'set', 'join',
+  'left', 'right', 'inner', 'outer', 'on', 'group', 'order', 'by', 'having',
+  'limit', 'offset', 'create', 'alter', 'drop', 'table', 'index', 'view',
+  'primary', 'key', 'foreign', 'references', 'cascade', 'distinct', 'union',
+  'and', 'or', 'not', 'is', 'like', 'between', 'exists', 'void', 'int',
+  'float', 'double', 'char', 'bool', 'boolean', 'string', 'number', 'any',
+  'unknown', 'never', 'object', 'record',
+]);
+
+const CODE_LITERALS = new Set([
+  'true', 'false', 'null', 'undefined', 'nan', 'infinity',
+  'none', 'self', 'this', 'super', 'console', 'window', 'document', 'process',
+]);
+
+const TOKEN_MASTER_REGEX =
+  /(\/\/.*$|#(?!!\[).*$|--\s.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|@[a-zA-Z_]\w*|<\/?[a-zA-Z][\w.-]*|0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|\b[a-zA-Z_$][\w$]*\b)/gm;
+
+function renderHighlightedCodeLines(rawCode: string, language: string): React.ReactNode[] {
+  const lines = rawCode ? rawCode.split('\n') : [''];
+  const lang = language.toLowerCase();
+  const isPlain = lang === 'text' || lang === 'txt' || lang === 'plaintext';
+  let inBlockComment = false;
+
+  return lines.map((line, lineIdx) => {
+    if (isPlain || !line) {
+      return (
+        <div key={lineIdx} className="min-h-[1.35em]">
+          {line || '\u00A0'}
+        </div>
+      );
+    }
+
+    const nodes: React.ReactNode[] = [];
+    let cursor = 0;
+
+    // Çok satırlı /* ... */ yorum desteği
+    while (cursor < line.length) {
+      if (inBlockComment) {
+        const endIdx = line.indexOf('*/', cursor);
+        if (endIdx === -1) {
+          nodes.push(
+            <span key={`${lineIdx}-bc-${cursor}`} className="text-[#8B949E] italic">
+              {line.slice(cursor)}
+            </span>
+          );
+          cursor = line.length;
+          break;
+        } else {
+          nodes.push(
+            <span key={`${lineIdx}-bc-${cursor}`} className="text-[#8B949E] italic">
+              {line.slice(cursor, endIdx + 2)}
+            </span>
+          );
+          cursor = endIdx + 2;
+          inBlockComment = false;
+          continue;
+        }
+      }
+
+      const startBlockIdx = line.indexOf('/*', cursor);
+      const segmentEnd = startBlockIdx === -1 ? line.length : startBlockIdx;
+      const segment = line.slice(cursor, segmentEnd);
+
+      if (segment) {
+        TOKEN_MASTER_REGEX.lastIndex = 0;
+        let lastIndex = 0;
+        let match: RegExpExecArray | null;
+
+        while ((match = TOKEN_MASTER_REGEX.exec(segment)) !== null) {
+          if (match.index > lastIndex) {
+            nodes.push(segment.slice(lastIndex, match.index));
+          }
+          const tok = match[0];
+          const key = `${lineIdx}-${cursor}-${match.index}`;
+
+          if (
+            tok.startsWith('//') ||
+            tok.startsWith('-- ') ||
+            (tok.startsWith('#') &&
+              (lang === 'py' ||
+                lang === 'python' ||
+                lang === 'sh' ||
+                lang === 'bash' ||
+                lang === 'shell' ||
+                lang === 'yaml' ||
+                lang === 'yml' ||
+                lang === 'powershell' ||
+                lang === 'ps1' ||
+                match.index === 0))
+          ) {
+            nodes.push(
+              <span key={key} className="text-[#8B949E] italic">
+                {tok}
+              </span>
+            );
+          } else if (
+            tok.startsWith('"') ||
+            tok.startsWith("'") ||
+            tok.startsWith('`')
+          ) {
+            nodes.push(
+              <span key={key} className="text-[#7EE787]">
+                {tok}
+              </span>
+            );
+          } else if (tok.startsWith('@') || tok.startsWith('<')) {
+            nodes.push(
+              <span key={key} className="text-[#79C0FF]">
+                {tok}
+              </span>
+            );
+          } else if (/^(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)$/.test(tok)) {
+            nodes.push(
+              <span key={key} className="text-[#F59E0B]">
+                {tok}
+              </span>
+            );
+          } else {
+            const lowerTok = tok.toLowerCase();
+            const nextChar = segment[match.index + tok.length] || '';
+            const isFnCall = /^\s*\(/.test(segment.slice(match.index + tok.length));
+
+            if (CODE_KEYWORDS.has(lowerTok) && nextChar !== ':') {
+              nodes.push(
+                <span key={key} className="text-[#FF7B72] font-semibold">
+                  {tok}
+                </span>
+              );
+            } else if (CODE_LITERALS.has(lowerTok)) {
+              nodes.push(
+                <span key={key} className="text-[#F59E0B]">
+                  {tok}
+                </span>
+              );
+            } else if (isFnCall) {
+              nodes.push(
+                <span key={key} className="text-[#D2A8FF]">
+                  {tok}
+                </span>
+              );
+            } else if (/^[A-Z][A-Za-z0-9_]*$/.test(tok)) {
+              nodes.push(
+                <span key={key} className="text-[#79C0FF]">
+                  {tok}
+                </span>
+              );
+            } else {
+              nodes.push(tok);
+            }
+          }
+
+          lastIndex = match.index + tok.length;
+        }
+
+        if (lastIndex < segment.length) {
+          nodes.push(segment.slice(lastIndex));
+        }
+      }
+
+      if (startBlockIdx !== -1) {
+        const closeIdx = line.indexOf('*/', startBlockIdx + 2);
+        if (closeIdx === -1) {
+          nodes.push(
+            <span key={`${lineIdx}-bcs-${startBlockIdx}`} className="text-[#8B949E] italic">
+              {line.slice(startBlockIdx)}
+            </span>
+          );
+          inBlockComment = true;
+          cursor = line.length;
+        } else {
+          nodes.push(
+            <span key={`${lineIdx}-bcf-${startBlockIdx}`} className="text-[#8B949E] italic">
+              {line.slice(startBlockIdx, closeIdx + 2)}
+            </span>
+          );
+          cursor = closeIdx + 2;
+        }
+      } else {
+        cursor = line.length;
+      }
+    }
+
+    return (
+      <div key={lineIdx} className="min-h-[1.35em]">
+        {nodes}
+      </div>
+    );
+  });
+}
+
+const MENTION_TEXT_REGEX = /(^|\s)(@([a-zA-Z0-9_]{3,24}))\b/g;
+
+function linkifyMentionsInNodes(children: React.ReactNode): React.ReactNode {
+  return React.Children.map(children, (child, idx) => {
+    if (typeof child !== 'string') {
+      return child;
+    }
+    if (!child.includes('@')) {
+      return child;
+    }
+
+    MENTION_TEXT_REGEX.lastIndex = 0;
+    const parts: React.ReactNode[] = [];
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = MENTION_TEXT_REGEX.exec(child)) !== null) {
+      const leadSpace = match[1];
+      const fullMention = match[2];
+      const username = match[3].toLowerCase();
+      const mentionStart = match.index + leadSpace.length;
+
+      if (mentionStart > lastIdx) {
+        parts.push(child.slice(lastIdx, mentionStart));
+      }
+
+      parts.push(
+        <Link
+          key={`mention-${idx}-${mentionStart}`}
+          href={`/kullanici/${username}`}
+          className="inline-flex items-center px-1 py-0.2 rounded-sm bg-[#10B981]/12 border border-[#10B981]/30 text-[#10B981] font-mono text-[0.9em] font-semibold no-underline hover:bg-[#10B981]/20 transition-colors"
+        >
+          {fullMention}
+        </Link>
+      );
+
+      lastIdx = mentionStart + fullMention.length;
+    }
+
+    if (parts.length === 0) {
+      return child;
+    }
+    if (lastIdx < child.length) {
+      parts.push(child.slice(lastIdx));
+    }
+    return <>{parts}</>;
+  });
+}
+
 function CodeBlockContainer({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const [wordWrap, setWordWrap] = useState(false);
@@ -164,6 +413,10 @@ function CodeBlockContainer({ children }: { children: React.ReactNode }) {
   const rawCode = extractTextFromChildren(children).replace(/\n$/, '');
   const lines = rawCode ? rawCode.split('\n') : [''];
   const lineCount = lines.length;
+  const highlightedLines = useMemo(
+    () => renderHighlightedCodeLines(rawCode, language),
+    [rawCode, language]
+  );
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(rawCode);
@@ -242,7 +495,7 @@ function CodeBlockContainer({ children }: { children: React.ReactNode }) {
             wordWrap ? 'whitespace-pre-wrap break-words' : 'overflow-x-auto'
           }`}
         >
-          <code>{rawCode}</code>
+          <code>{highlightedLines}</code>
         </pre>
       </div>
     </div>
@@ -272,7 +525,14 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           urlTransform={safeMarkdownUrlTransform}
           components={{
             p: ({ children }) => {
-              return <div className="my-3 leading-relaxed">{children}</div>;
+              return (
+                <div className="my-3 leading-relaxed">
+                  {linkifyMentionsInNodes(children)}
+                </div>
+              );
+            },
+            li: ({ children }) => {
+              return <li>{linkifyMentionsInNodes(children)}</li>;
             },
             pre: ({ children }) => <CodeBlockContainer>{children}</CodeBlockContainer>,
             code: ({ className: codeClass, children }) => {
@@ -370,7 +630,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             <button
               type="button"
               onClick={() => setLightboxImage(null)}
-              className="absolute -top-10 right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+              className="absolute -top-10 right-0 p-2 rounded-md bg-[#15181E] hover:border-[#10B981] border border-[#232730] text-[#E6EDF3] transition-colors cursor-pointer"
               title="Kapat"
             >
               <X className="w-5 h-5" />
@@ -380,10 +640,10 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
               src={lightboxImage.src}
               alt={lightboxImage.alt}
               referrerPolicy="no-referrer"
-              className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-white/10"
+              className="max-w-full max-h-[85vh] object-contain rounded-md border border-[#232730]"
             />
             {lightboxImage.alt && (
-              <p className="mt-2 text-xs text-slate-300 font-medium">{lightboxImage.alt}</p>
+              <p className="mt-2 text-xs font-mono text-[#8B949E]">{lightboxImage.alt}</p>
             )}
           </div>
         </div>
