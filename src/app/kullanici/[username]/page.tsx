@@ -15,6 +15,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { getUserBadges, getUserLevelInfo } from '@/lib/badges';
+import { sanitizeCardPreviewContent } from '@/lib/searchIndexCache';
 import { ProfileEditModal } from '@/components/ProfileEditModal';
 import { ProfileContentTabs } from '@/components/ProfileContentTabs';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -37,6 +38,7 @@ const getProfileUserByUsername = cache(async function getProfileUserByUsernameIm
       },
       threads: {
         orderBy: { createdAt: 'desc' },
+        take: 60,
         include: {
           author: {
             select: {
@@ -59,6 +61,20 @@ const getProfileUserByUsername = cache(async function getProfileUserByUsernameIm
             select: {
               userId: true,
               value: true,
+            },
+          },
+          comments: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              createdAt: true,
+              author: {
+                select: {
+                  username: true,
+                  displayName: true,
+                  avatarColor: true,
+                },
+              },
             },
           },
           _count: {
@@ -124,6 +140,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       ? prisma.bookmark.findMany({
           where: { userId: profileUser.id },
           orderBy: { createdAt: 'desc' },
+          take: 60,
           include: {
             thread: {
               include: {
@@ -150,6 +167,20 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                     value: true,
                   },
                 },
+                comments: {
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                  select: {
+                    createdAt: true,
+                    author: {
+                      select: {
+                        username: true,
+                        displayName: true,
+                        avatarColor: true,
+                      },
+                    },
+                  },
+                },
                 _count: {
                   select: { comments: true },
                 },
@@ -169,22 +200,11 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     role: profileUser.role,
   });
 
-  const sanitizeThreadPreviewContent = (raw: string) =>
-    raw
-      .replace(
-        /!\[([^\]]*)\]\(data:image\/[^)\s]+\)/g,
-        '![Görsel](https://gorsel)'
-      )
-      .replace(
-        /\[([^\]]*)\]\(data:video\/[^)\s]+\)/g,
-        '[🎬 Video: Klip](data:video/mp4;base64,AA==)'
-      );
-
   const formattedThreads = profileUser.threads.map((t) => ({
     id: t.id,
     title: t.title,
     slug: t.slug,
-    content: sanitizeThreadPreviewContent(t.content),
+    content: sanitizeCardPreviewContent(t.content, 460),
     views: t.views,
     isPinned: t.isPinned,
     isLocked: t.isLocked,
@@ -200,6 +220,12 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     commentCount: t._count.comments,
     author: t.author,
     category: t.category,
+    lastReply: t.comments[0]
+      ? {
+          createdAt: t.comments[0].createdAt,
+          author: t.comments[0].author,
+        }
+      : null,
   }));
 
   const formattedBookmarks = userBookmarks.map((b) => {
@@ -208,7 +234,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       id: t.id,
       title: t.title,
       slug: t.slug,
-      content: sanitizeThreadPreviewContent(t.content),
+      content: sanitizeCardPreviewContent(t.content, 460),
       views: t.views,
       isPinned: t.isPinned,
       isLocked: t.isLocked,
@@ -224,6 +250,12 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
       commentCount: t._count.comments,
       author: t.author,
       category: t.category,
+      lastReply: t.comments[0]
+        ? {
+            createdAt: t.comments[0].createdAt,
+            author: t.comments[0].author,
+          }
+        : null,
     };
   });
 

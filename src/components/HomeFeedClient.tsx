@@ -108,16 +108,25 @@ export function HomeFeedClient({
   const [deletedCount, setDeletedCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [exhaustedOlder, setExhaustedOlder] = useState(false);
+  const [deepSearchThreads, setDeepSearchThreads] = useState<
+    HomeThreadItem[] | null
+  >(null);
+  const [searchingDeep, setSearchingDeep] = useState(false);
+  const [bookmarksSynced, setBookmarksSynced] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
 
   useEffect(() => {
     setThreads(initialThreads);
     setDeletedCount(0);
     setExhaustedOlder(false);
+    setBookmarksSynced(false);
   }, [initialThreads]);
 
   const handleThreadDeleted = (deletedId: string) => {
     setThreads((prev) => prev.filter((t) => t.id !== deletedId));
+    setDeepSearchThreads((prev) =>
+      prev ? prev.filter((t) => t.id !== deletedId) : null
+    );
     setDeletedCount((prev) => prev + 1);
   };
 
@@ -320,40 +329,148 @@ export function HomeFeedClient({
     [threads]
   );
 
-  // Anlık (0ms) Türkçe karakter duyarlı istemci tarafı filtreleme ve sıralama
+  // 2+ karakter aramalarda tam metin + yorum/çözüm + tüm arşiv derin aramasını çalıştır
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setDeepSearchThreads(null);
+      setSearchingDeep(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSearchingDeep(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}&mode=feed`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.threads)) {
+            setDeepSearchThreads(data.threads);
+          }
+        }
+      } catch {
+        // İptal edilen ara isteği sessizce geç
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchingDeep(false);
+        }
+      }
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  // Kaydedilen Konular filtresi açıldığında ilk 120 konu dışında kalan eski kayıtları da senkronize et
+  useEffect(() => {
+    if (!isLoggedIn || filterBy !== 'kaydedilenler' || bookmarksSynced) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/threads?bookmarked=1&take=150');
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const savedRows: HomeThreadItem[] = Array.isArray(data.threads)
+          ? data.threads
+          : [];
+        setBookmarksSynced(true);
+        if (savedRows.length > 0 && !cancelled) {
+          setThreads((prev) => {
+            const existingMap = new Map(prev.map((item) => [item.id, item]));
+            let changed = false;
+            for (const row of savedRows) {
+              if (!existingMap.has(row.id)) {
+                existingMap.set(row.id, { ...row, isBookmarked: true });
+                changed = true;
+              }
+            }
+            return changed ? Array.from(existingMap.values()) : prev;
+          });
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, filterBy, bookmarksSynced]);
+
+  // Anlık (0ms) Türkçe karakter duyarlı istemci tarafı filtreleme + sunucu derin arama birleşimi
   const filteredAndSortedThreads = useMemo(() => {
     const normTag = normalizeSearchText(activeTag);
-    const hasQuery = searchQuery.trim().length > 0;
+    const trimmedQ = searchQuery.trim();
+    const hasQuery = trimmedQ.length > 0;
+    const cleanLocalQuery = trimmedQ.replace(/^[@#]/, '');
 
-    return threads
-      .filter((t) => {
-        if (activeCategory && t.category.slug !== activeCategory) return false;
-        if (normTag && !normalizeSearchText(t.tags).includes(normTag))
+    let candidatePool: HomeThreadItem[];
+    if (hasQuery && deepSearchThreads !== null) {
+      const mergedMap = new Map<string, HomeThreadItem>();
+      for (const dt of deepSearchThreads) {
+        mergedMap.set(dt.id, dt);
+      }
+      for (const lt of threads) {
+        if (mergedMap.has(lt.id)) continue;
+        const combinedText = `${lt.title} ${lt.tags} ${lt.category.name} ${lt.author.displayName} ${lt.author.username} ${lt.content}`;
+        if (cleanLocalQuery && matchesSearch(combinedText, cleanLocalQuery)) {
+          mergedMap.set(lt.id, lt);
+        }
+      }
+      candidatePool = Array.from(mergedMap.values());
+    } else {
+      candidatePool = threads;
+    }
+
+    const filtered = candidatePool.filter((t) => {
+      if (activeCategory && t.category.slug !== activeCategory) return false;
+      if (normTag && !normalizeSearchText(t.tags).includes(normTag))
+        return false;
+      if (filterBy === 'cozuldu' && !t.isSolved) return false;
+      if (filterBy === 'cevapsiz' && t.commentCount > 0) return false;
+      if (filterBy === 'kaydedilenler' && !t.isBookmarked) return false;
+      if (hasQuery && deepSearchThreads === null) {
+        const combinedText = `${t.title} ${t.tags} ${t.category.name} ${t.author.displayName} ${t.author.username} ${t.content}`;
+        if (cleanLocalQuery && !matchesSearch(combinedText, cleanLocalQuery)) {
           return false;
-        if (filterBy === 'cozuldu' && !t.isSolved) return false;
-        if (filterBy === 'cevapsiz' && t.commentCount > 0) return false;
-        if (filterBy === 'kaydedilenler' && !t.isBookmarked) return false;
-        if (hasQuery) {
-          const combinedText = `${t.title} ${t.tags} ${t.category.name} ${t.author.displayName} ${t.author.username} ${t.content}`;
-          if (!matchesSearch(combinedText, searchQuery)) return false;
         }
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-        if (sortBy === 'populer') return b.score - a.score;
-        if (sortBy === 'goruntulenme') return b.views - a.views;
-        if (sortBy === 'yeni') {
-          return (
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-        }
-        // Varsayılan: Güncel Aktivite (son yanıt veya oluşturulma tarihi)
-        const aTime = new Date(a.updatedAt || a.createdAt).getTime();
-        const bTime = new Date(b.updatedAt || b.createdAt).getTime();
-        return bTime - aTime;
-      });
-  }, [threads, activeCategory, activeTag, filterBy, searchQuery, sortBy]);
+      }
+      return true;
+    });
+
+    // Derin arama aktifken ve varsayılan sıralamadaysak sunucunun alaka düzeyi (relevance) sıralamasını koru
+    if (hasQuery && deepSearchThreads !== null && sortBy === 'aktivite') {
+      return filtered;
+    }
+
+    return filtered.sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      if (sortBy === 'populer') return b.score - a.score;
+      if (sortBy === 'goruntulenme') return b.views - a.views;
+      if (sortBy === 'yeni') {
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      }
+      // Varsayılan: Güncel Aktivite (son yanıt veya oluşturulma tarihi)
+      const aTime = new Date(a.updatedAt || a.createdAt).getTime();
+      const bTime = new Date(b.updatedAt || b.createdAt).getTime();
+      return bTime - aTime;
+    });
+  }, [
+    threads,
+    deepSearchThreads,
+    activeCategory,
+    activeTag,
+    filterBy,
+    searchQuery,
+    sortBy,
+  ]);
 
   const totalPages = Math.max(
     1,
@@ -607,23 +724,33 @@ export function HomeFeedClient({
                         e.currentTarget.blur();
                       }
                     }}
-                    placeholder="Tartışmalarda, kod bloklarında veya #etiketlerde filtrele..."
-                    className="w-full pl-10 pr-24 py-2.5 rounded-md text-xs sm:text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981] transition-colors font-mono"
+                    placeholder="Konularda, yanıtlarda, kodlarda ara (@üye, #etiket)..."
+                    className="w-full pl-10 pr-28 py-2.5 rounded-md text-xs sm:text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981] transition-colors font-mono"
                   />
                   {searchQuery ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        syncUrl({ q: '' });
-                      }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 px-2 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 cursor-pointer"
-                    >
-                      ESC / TEMİZLE
-                    </button>
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 flex items-center gap-1.5">
+                      {searchingDeep && (
+                        <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-sm font-mono text-[10px] text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/30">
+                          TARANIYOR...
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          window.dispatchEvent(
+                            new CustomEvent('novaforum:clear-search')
+                          );
+                          syncUrl({ q: '' });
+                        }}
+                        className="px-2 py-0.5 rounded-sm font-mono text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 cursor-pointer"
+                      >
+                        ESC / TEMİZLE
+                      </button>
+                    </div>
                   ) : (
                     <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 px-2 py-0.5 rounded-sm font-mono text-[10px] font-medium bg-[#15181E] text-[#F59E0B] border border-[#232730]">
-                      <Zap className="w-3 h-3 text-[#F59E0B]" /> 0ms FILTER
+                      <Zap className="w-3 h-3 text-[#F59E0B]" /> TAM ARŞİV
                     </span>
                   )}
                 </div>

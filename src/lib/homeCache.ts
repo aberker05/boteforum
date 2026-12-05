@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { invalidateSearchCorpus, sanitizeCardPreviewContent } from './searchIndexCache';
 import type { HomeCategoryItem, HomeTopUser } from '@/components/HomeFeedClient';
 
 export interface HomeSidebarData {
@@ -63,6 +64,7 @@ export function invalidateHomeCache() {
   globalForHomeCache.homeSidebarInFlight = undefined;
   globalForHomeCache.homeThreadsCache = undefined;
   globalForHomeCache.homeThreadsInFlight = undefined;
+  invalidateSearchCorpus();
 }
 
 export async function getHomeSidebarData(): Promise<HomeSidebarData> {
@@ -203,9 +205,7 @@ export async function getCachedHomeThreads(): Promise<CachedHomeThread[]> {
       const upvoters = t.votes.filter((v) => v.value === 1).map((v) => v.userId);
       const bookmarkers = t.bookmarks.map((b) => b.userId);
       const latestComment = t.comments[0];
-      const lightContent = t.content
-        .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[$1 Görsel]')
-        .slice(0, 500);
+      const lightContent = sanitizeCardPreviewContent(t.content, 500);
 
       return {
         id: t.id,

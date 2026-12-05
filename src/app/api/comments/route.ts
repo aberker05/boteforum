@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
+import { invalidateSearchCorpus } from '@/lib/searchIndexCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
   checkActionCooldown,
@@ -102,6 +103,7 @@ export async function POST(request: Request) {
     });
 
     // Yanıtı kullanıcıya anında döndür; puan, konu son aktivite zamanı ve bildirim işlemlerini arka planda yürüt
+    invalidateHomeCache();
     void (async () => {
       try {
         await Promise.all([
@@ -115,6 +117,7 @@ export async function POST(request: Request) {
           }),
         ]);
         invalidateUserCache(user.id);
+        invalidateHomeCache();
 
         const notifiedUserIds = new Set<string>([user.id]);
         const shortTitle =
@@ -251,6 +254,7 @@ export async function PATCH(request: Request) {
         where: { id: comment.id },
         data: { content: content.trim() },
       });
+      invalidateSearchCorpus();
       return NextResponse.json({ comment: updated });
     }
 

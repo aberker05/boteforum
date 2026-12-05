@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
+import { sanitizeCardPreviewContent } from '@/lib/searchIndexCache';
 import { slugify } from '@/lib/utils';
 import { checkContentModeration } from '@/lib/moderation';
 import { createPollForThread } from '@/lib/polls';
@@ -28,66 +29,79 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const bookmarkedOnly = searchParams.get('bookmarked') === '1';
     const rawSkip = Number.parseInt(searchParams.get('skip') || '0', 10);
-    const rawTake = Number.parseInt(searchParams.get('take') || '60', 10);
+    const rawTake = Number.parseInt(
+      searchParams.get('take') || (bookmarkedOnly ? '150' : '60'),
+      10
+    );
     const skip = Number.isFinite(rawSkip) ? Math.min(Math.max(0, rawSkip), 5000) : 0;
-    const take = Number.isFinite(rawTake) ? Math.min(Math.max(1, rawTake), 60) : 60;
+    const maxTake = bookmarkedOnly ? 200 : 60;
+    const take = Number.isFinite(rawTake)
+      ? Math.min(Math.max(1, rawTake), maxTake)
+      : 60;
 
-    const [user, rows] = await Promise.all([
-      getCurrentUser(),
-      prisma.thread.findMany({
-        skip,
-        take: take + 1,
-        include: {
-          author: {
-            select: {
-              username: true,
-              displayName: true,
-              avatarColor: true,
-              role: true,
-              reputation: true,
-            },
+    const user = await getCurrentUser();
+    if (bookmarkedOnly && !user) {
+      return NextResponse.json({ threads: [], hasMore: false });
+    }
+
+    const rows = await prisma.thread.findMany({
+      where:
+        bookmarkedOnly && user
+          ? { bookmarks: { some: { userId: user.id } } }
+          : undefined,
+      skip,
+      take: take + 1,
+      include: {
+        author: {
+          select: {
+            username: true,
+            displayName: true,
+            avatarColor: true,
+            role: true,
+            reputation: true,
           },
-          category: {
-            select: {
-              name: true,
-              slug: true,
-              color: true,
-              icon: true,
-            },
+        },
+        category: {
+          select: {
+            name: true,
+            slug: true,
+            color: true,
+            icon: true,
           },
-          votes: {
-            select: {
-              userId: true,
-              value: true,
-            },
+        },
+        votes: {
+          select: {
+            userId: true,
+            value: true,
           },
-          bookmarks: {
-            select: {
-              userId: true,
-            },
+        },
+        bookmarks: {
+          select: {
+            userId: true,
           },
-          comments: {
-            orderBy: { createdAt: 'desc' },
-            take: 1,
-            select: {
-              createdAt: true,
-              author: {
-                select: {
-                  username: true,
-                  displayName: true,
-                  avatarColor: true,
-                },
+        },
+        comments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            createdAt: true,
+            author: {
+              select: {
+                username: true,
+                displayName: true,
+                avatarColor: true,
               },
             },
           },
-          _count: {
-            select: { comments: true },
-          },
         },
-        orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
-      }),
-    ]);
+        _count: {
+          select: { comments: true },
+        },
+      },
+      orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
+    });
 
     const hasMore = rows.length > take;
     const sliced = hasMore ? rows.slice(0, take) : rows;
@@ -96,9 +110,7 @@ export async function GET(request: Request) {
       const upvoters = t.votes.filter((v) => v.value === 1).map((v) => v.userId);
       const bookmarkers = t.bookmarks.map((b) => b.userId);
       const latestComment = t.comments[0];
-      const lightContent = t.content
-        .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[$1 Görsel]')
-        .slice(0, 500);
+      const lightContent = sanitizeCardPreviewContent(t.content, 500);
 
       return {
         id: t.id,

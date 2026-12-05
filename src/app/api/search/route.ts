@@ -1,132 +1,81 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
 import { getAllTechNews } from '@/lib/techNews';
-import { getCachedHomeThreads, getHomeSidebarData } from '@/lib/homeCache';
+import { getHomeSidebarData } from '@/lib/homeCache';
+import {
+  getSearchCorpus,
+  parseSearchQuery,
+  buildContextualExcerpt,
+  stripMarkdownForSearch,
+  sanitizeCardPreviewContent,
+  SEARCH_CORPUS_THREAD_LIMIT,
+  type IndexedCommentItem,
+} from '@/lib/searchIndexCache';
 import { matchesSearch, normalizeSearchText } from '@/lib/utils';
 import { hasEmbeddedVideoInMarkdown } from '@/lib/videoUtils';
 import { checkRateLimit, getClientIp } from '@/lib/security';
 
-const BASE64_MEDIA_REGEX =
-  /data:(?:image|video)\/[a-zA-Z0-9.+-]+;base64,[a-zA-Z0-9+/=]+/gi;
-
-function stripMarkdownForSearch(raw: string): string {
-  return raw
-    .replace(BASE64_MEDIA_REGEX, '')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1 [Görsel]')
-    .replace(/\[🎬\s*Video:([^\]]*)\]\([^)]+\)/g, '$1 [Video]')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/```[a-zA-Z0-9_-]*\n?/g, ' ')
-    .replace(/[#>*_`~-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function stripMarkdownForExcerpt(raw: string): string {
-  return raw
-    .replace(BASE64_MEDIA_REGEX, '')
-    .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
-    .replace(/\[🎬\s*Video:[^\]]*\]\([^)]+\)/g, '[Video]')
-    .replace(/```[\s\S]*?```/g, '[Kod]')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[#>*_`~-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function buildContextualExcerpt(raw: string, normQuery: string, maxLen = 140): string {
-  const clean = stripMarkdownForSearch(raw);
-  if (!clean) return '';
-  if (!normQuery || clean.length <= maxLen) {
-    return clean.slice(0, maxLen);
-  }
-
-  const firstTerm = normQuery.split(/\s+/).filter(Boolean)[0];
-  if (!firstTerm) return clean.slice(0, maxLen);
-
-  const normClean = normalizeSearchText(clean);
-  const idx = normClean.indexOf(firstTerm);
-  if (idx <= 30) {
-    return clean.slice(0, maxLen);
-  }
-
-  const start = Math.max(0, idx - 36);
-  const slice = clean.slice(start, start + maxLen).trim();
-  return `${start > 0 ? '...' : ''}${slice}`;
-}
-
 export async function GET(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rate = checkRateLimit(`search:${ip}`, 60, 60 * 1000);
+    const rate = checkRateLimit(`search:${ip}`, 90, 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
-        { error: 'Çok fazla arama isteği gönderildi. Lütfen birkaç saniye bekleyin.' },
+        {
+          error:
+            'Çok fazla arama isteği gönderildi. Lütfen birkaç saniye bekleyin.',
+        },
         { status: 429 }
       );
     }
 
     const { searchParams } = new URL(request.url);
     const q = (searchParams.get('q') || '').trim().slice(0, 120);
+    const mode = searchParams.get('mode') || 'suggest';
 
-    // 1. Sorgu yoksa anlık (0ms) istemci önbelleği için hafif başlangıç indeksini döndür
+    const [corpus, sidebarData, techNews] = await Promise.all([
+      getSearchCorpus(),
+      getHomeSidebarData(),
+      getAllTechNews(),
+    ]);
+
+    // 1. Sorgu yoksa üst menü anlık (0ms) otomatik tamamlama indeksini döndür
     if (!q) {
-      const [cachedThreads, sidebarData, users, techNews] = await Promise.all([
-        getCachedHomeThreads(),
-        getHomeSidebarData(),
-        prisma.user.findMany({
-          where: { role: { not: 'BANNED' } },
-          orderBy: { reputation: 'desc' },
-          take: 40,
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarColor: true,
-            reputation: true,
-            role: true,
-          },
-        }),
-        getAllTechNews(),
-      ]);
-
-      const categories = sidebarData.categories;
-      const threads = cachedThreads.slice(0, 120);
-
-      const tagCounts: Record<string, number> = {};
-      threads.forEach((t) => {
-        if (!t.tags) return;
-        t.tags
-          .split(',')
-          .map((tag) => tag.trim())
-          .filter(Boolean)
-          .forEach((tag) => {
-            tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-          });
-      });
-
-      const allTags = Object.entries(tagCounts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([tag, count]) => ({ tag, count }));
-
-      const formattedThreads = threads.map((t) => ({
+      const initialThreads = corpus.threads.slice(0, 120).map((t) => ({
         id: t.id,
         title: t.title,
         slug: t.slug,
-        excerpt: stripMarkdownForExcerpt(t.content).slice(0, 140),
+        excerpt: t.excerpt,
         tags: t.tags,
         isSolved: t.isSolved,
-        hasVideo: hasEmbeddedVideoInMarkdown(t.content),
-        hasCode:
-          t.content.includes('```') || t.content.includes('[Kod Bloğu]'),
-        hasImage:
-          t.content.includes('![') || t.content.includes('[Görsel]'),
+        hasVideo: t.hasVideo,
+        hasCode: t.hasCode,
+        hasImage: t.hasImage,
         views: t.views,
         commentCount: t.commentCount,
-        author: t.author,
-        category: t.category,
+        author: {
+          username: t.author.username,
+          displayName: t.author.displayName,
+          avatarColor: t.author.avatarColor,
+        },
+        category: {
+          name: t.category.name,
+          slug: t.category.slug,
+          color: t.category.color,
+        },
       }));
 
-      const formattedNews = techNews.map((n) => ({
+      const initialUsers = corpus.users.slice(0, 60).map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName,
+        avatarColor: u.avatarColor,
+        reputation: u.reputation,
+        role: u.role,
+      }));
+
+      const initialNews = techNews.map((n) => ({
         id: n.id,
         title: n.title,
         slug: n.slug,
@@ -138,36 +87,229 @@ export async function GET(request: Request) {
           hasEmbeddedVideoInMarkdown(n.content),
       }));
 
-      return NextResponse.json({
-        threads: formattedThreads,
-        categories,
-        tags: allTags,
-        users,
-        news: formattedNews,
-      });
+      return NextResponse.json(
+        {
+          threads: initialThreads,
+          categories: sidebarData.categories,
+          tags: corpus.allTags.slice(0, 40).map(({ tag, count }) => ({
+            tag,
+            count,
+          })),
+          users: initialUsers,
+          news: initialNews,
+        },
+        {
+          headers: {
+            'Cache-Control': 'private, max-age=15, stale-while-revalidate=45',
+          },
+        }
+      );
     }
 
-    // 2. Sorgu varsa tüm konuların tam metni, yorum/çözüm yanıtları, tüm üyeler ve haber içeriklerinde derin arama yap
-    const normQ = normalizeSearchText(q);
+    // 2. Çok kelimeli Türkçe-normalize ve operatör destekli (@yazar, #etiket, kategori:, cozuldu:evet) arama
+    const parsed = parseSearchQuery(q);
+    const normFull = normalizeSearchText(q);
+    const isFeedMode = mode === 'feed';
+    const currentUser = isFeedMode ? await getCurrentUser() : null;
 
-    const [allThreads, recentComments, sidebarData, allUsers, techNews] =
-      await Promise.all([
-        prisma.thread.findMany({
-          take: 500,
-          orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
-          select: {
-            id: true,
-            title: true,
-            slug: true,
-            content: true,
-            tags: true,
-            isSolved: true,
-            views: true,
+    const scoredThreads: Array<{
+      rank: number;
+      thread: (typeof corpus.threads)[number];
+      matchedComment: IndexedCommentItem | null;
+      snippet: string;
+    }> = [];
+
+    for (const t of corpus.threads) {
+      if (parsed.onlySolved && !t.isSolved) continue;
+      if (parsed.onlyVideo && !t.hasVideo) continue;
+      if (parsed.onlyCode && !t.hasCode) continue;
+      if (
+        parsed.categoryFilter &&
+        !t.normCategory.includes(parsed.categoryFilter) &&
+        !t.normCategorySlug.includes(parsed.categoryFilter)
+      ) {
+        continue;
+      }
+      if (parsed.tagFilter && !t.normTags.includes(parsed.tagFilter)) {
+        continue;
+      }
+
+      const threadComments = corpus.commentsByThread.get(t.id) || [];
+
+      if (parsed.authorFilter) {
+        const authorMatchesThread =
+          t.normAuthorUsername.includes(parsed.authorFilter) ||
+          t.normAuthorDisplay.includes(parsed.authorFilter);
+        const authorMatchesComment = threadComments.some((c) =>
+          c.normAuthorUsername.includes(parsed.authorFilter)
+        );
+        if (!authorMatchesThread && !authorMatchesComment) continue;
+      }
+
+      // Çok kelimeli sorguda tüm kelimelerin konu + yorum havuzunda karşılığı olmalı
+      if (parsed.terms.length > 0) {
+        let bestComment: IndexedCommentItem | null = null;
+        let allTermsCovered = true;
+
+        for (const term of parsed.terms) {
+          const inThread =
+            t.normTitle.includes(term) ||
+            t.normTags.includes(term) ||
+            t.normCategory.includes(term) ||
+            t.normAuthorUsername.includes(term) ||
+            t.normAuthorDisplay.includes(term) ||
+            t.normBody.includes(term);
+
+          if (inThread) continue;
+
+          const commentWithTerm = threadComments.find((c) =>
+            c.normContent.includes(term)
+          );
+          if (commentWithTerm) {
+            if (!bestComment || (!bestComment.isAccepted && commentWithTerm.isAccepted)) {
+              bestComment = commentWithTerm;
+            }
+          } else {
+            allTermsCovered = false;
+            break;
+          }
+        }
+
+        if (!allTermsCovered) continue;
+
+        // Eğer konu gövdesinde geçse bile kabul edilmiş çözümde de tam eşleşme varsa yakala
+        if (!bestComment) {
+          const commentFullHit = threadComments.find((c) =>
+            parsed.terms.every((term) => c.normContent.includes(term))
+          );
+          if (commentFullHit) {
+            bestComment = commentFullHit;
+          }
+        }
+
+        let rank = 0;
+        const allInTitle = parsed.terms.every((term) => t.normTitle.includes(term));
+        const anyInTitle = parsed.terms.some((term) => t.normTitle.includes(term));
+        const anyInTags = parsed.terms.some((term) => t.normTags.includes(term));
+        const anyInMeta = parsed.terms.some(
+          (term) =>
+            t.normCategory.includes(term) ||
+            t.normAuthorUsername.includes(term) ||
+            t.normAuthorDisplay.includes(term)
+        );
+        const anyInBody = parsed.terms.some((term) => t.normBody.includes(term));
+
+        if (allInTitle) rank += 130;
+        else if (anyInTitle) rank += 75;
+        if (anyInTags) rank += 60;
+        if (anyInMeta) rank += 35;
+        if (anyInBody) rank += 25;
+        if (bestComment) rank += bestComment.isAccepted ? 45 : 22;
+        if (t.isSolved) rank += 6;
+        if (t.isPinned) rank += 4;
+
+        const useCommentExcerpt = !anyInBody && Boolean(bestComment);
+        const snippet =
+          useCommentExcerpt && bestComment
+            ? `💬 @${bestComment.authorUsername}${bestComment.isAccepted ? ' (Çözüm)' : ''}: ${buildContextualExcerpt(
+                bestComment.cleanContent,
+                parsed.terms,
+                125
+              )}`
+            : buildContextualExcerpt(t.cleanBody, parsed.terms, 145);
+
+        scoredThreads.push({
+          rank,
+          thread: t,
+          matchedComment: useCommentExcerpt ? bestComment : null,
+          snippet,
+        });
+      } else {
+        // Yalnızca operatör girildiyse (@kullanici, #etiket, cozuldu:evet vb.)
+        const authorComment = parsed.authorFilter
+          ? threadComments.find((c) =>
+              c.normAuthorUsername.includes(parsed.authorFilter)
+            ) || null
+          : null;
+        scoredThreads.push({
+          rank: t.isPinned ? 50 : 25,
+          thread: t,
+          matchedComment:
+            parsed.authorFilter &&
+            !t.normAuthorUsername.includes(parsed.authorFilter)
+              ? authorComment
+              : null,
+          snippet:
+            authorComment && !t.normAuthorUsername.includes(parsed.authorFilter)
+              ? `💬 @${authorComment.authorUsername}: ${authorComment.cleanContent.slice(0, 125)}`
+              : t.excerpt,
+        });
+      }
+    }
+
+    scoredThreads.sort(
+      (a, b) =>
+        b.rank - a.rank ||
+        b.thread.score - a.thread.score ||
+        b.thread.views - a.thread.views
+    );
+
+    // 3. Arşiv 2500 konuyu aştıysa ve az eşleşme varsa daha eski kayıtlarda doğrudan SQL yedeği çalıştır
+    const resultLimit = isFeedMode ? 60 : 8;
+    const extraArchiveThreads: Array<{
+      id: string;
+      title: string;
+      slug: string;
+      previewContent: string;
+      excerpt: string;
+      tags: string;
+      views: number;
+      isPinned: boolean;
+      isLocked: boolean;
+      isSolved: boolean;
+      hasVideo: boolean;
+      hasCode: boolean;
+      hasImage: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+      score: number;
+      voteUserIds: string[];
+      bookmarkedUserIds: string[];
+      commentCount: number;
+      author: (typeof corpus.threads)[number]['author'];
+      category: (typeof corpus.threads)[number]['category'];
+      lastReply: (typeof corpus.threads)[number]['lastReply'];
+    }> = [];
+
+    if (
+      sidebarData.totalThreads > SEARCH_CORPUS_THREAD_LIMIT &&
+      scoredThreads.length < resultLimit &&
+      parsed.terms.length > 0
+    ) {
+      const primaryRawTerm = q
+        .split(/\s+/)
+        .filter((w) => !w.startsWith('@') && !w.startsWith('#') && !w.includes(':'))[0];
+
+      if (primaryRawTerm && primaryRawTerm.length >= 2) {
+        const olderRows = await prisma.thread.findMany({
+          skip: SEARCH_CORPUS_THREAD_LIMIT,
+          take: 25,
+          where: {
+            OR: [
+              { title: { contains: primaryRawTerm } },
+              { tags: { contains: primaryRawTerm.toLowerCase() } },
+              { content: { contains: primaryRawTerm } },
+            ],
+          },
+          orderBy: { updatedAt: 'desc' },
+          include: {
             author: {
               select: {
                 username: true,
                 displayName: true,
                 avatarColor: true,
+                role: true,
+                reputation: true,
               },
             },
             category: {
@@ -175,181 +317,213 @@ export async function GET(request: Request) {
                 name: true,
                 slug: true,
                 color: true,
+                icon: true,
               },
             },
-            _count: {
-              select: { comments: true },
-            },
-          },
-        }),
-        prisma.comment.findMany({
-          take: 600,
-          orderBy: [{ isAccepted: 'desc' }, { createdAt: 'desc' }],
-          select: {
-            id: true,
-            content: true,
-            isAccepted: true,
-            threadId: true,
-            author: {
+            votes: { select: { userId: true, value: true } },
+            bookmarks: { select: { userId: true } },
+            comments: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
               select: {
-                username: true,
+                createdAt: true,
+                author: {
+                  select: {
+                    username: true,
+                    displayName: true,
+                    avatarColor: true,
+                  },
+                },
               },
             },
+            _count: { select: { comments: true } },
           },
-        }),
-        getHomeSidebarData(),
-        prisma.user.findMany({
-          where: { role: { not: 'BANNED' } },
-          orderBy: { reputation: 'desc' },
-          take: 300,
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            avatarColor: true,
-            reputation: true,
-            role: true,
-          },
-        }),
-        getAllTechNews(),
-      ]);
+        });
 
-    const tagCounts: Record<string, number> = {};
-    for (const t of allThreads) {
-      if (!t.tags) continue;
-      for (const rawTag of t.tags.split(',')) {
-        const tag = rawTag.trim();
-        if (tag) {
-          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+        const existingIds = new Set(scoredThreads.map((s) => s.thread.id));
+        for (const row of olderRows) {
+          if (existingIds.has(row.id)) continue;
+          const upvoters = row.votes
+            .filter((v) => v.value === 1)
+            .map((v) => v.userId);
+          const latestComment = row.comments[0];
+          const cleanBody = stripMarkdownForSearch(row.content);
+          extraArchiveThreads.push({
+            id: row.id,
+            title: row.title,
+            slug: row.slug,
+            previewContent: sanitizeCardPreviewContent(row.content, 460),
+            excerpt: buildContextualExcerpt(cleanBody, parsed.terms, 145),
+            tags: row.tags,
+            views: row.views,
+            isPinned: row.isPinned,
+            isLocked: row.isLocked,
+            isSolved: row.isSolved,
+            hasVideo: hasEmbeddedVideoInMarkdown(row.content),
+            hasCode: row.content.includes('```'),
+            hasImage: /!\[[^\]]*\]\([^)]+\)/.test(row.content),
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+            score: upvoters.length,
+            voteUserIds: upvoters,
+            bookmarkedUserIds: row.bookmarks.map((b) => b.userId),
+            commentCount: row._count.comments,
+            author: row.author,
+            category: row.category,
+            lastReply: latestComment
+              ? {
+                  createdAt: latestComment.createdAt,
+                  author: latestComment.author,
+                }
+              : null,
+          });
         }
       }
     }
 
-    const matchedCommentByThread = new Map<
-      string,
-      { id: string; username: string; isAccepted: boolean; snippet: string }
-    >();
-
-    for (const c of recentComments) {
-      if (matchedCommentByThread.has(c.threadId)) continue;
-      const cleanComment = stripMarkdownForSearch(c.content);
-      if (matchesSearch(cleanComment, normQ)) {
-        matchedCommentByThread.set(c.threadId, {
-          id: c.id,
-          username: c.author.username,
-          isAccepted: c.isAccepted,
-          snippet: buildContextualExcerpt(c.content, normQ, 120),
-        });
-      }
-    }
-
-    const scoredThreads: Array<{
-      rank: number;
-      item: {
-        id: string;
-        title: string;
-        slug: string;
-        excerpt: string;
-        matchedAnchor?: string;
-        tags: string;
-        isSolved: boolean;
-        hasVideo: boolean;
-        hasCode: boolean;
-        hasImage: boolean;
-        views: number;
-        commentCount: number;
-        author: {
-          username: string;
-          displayName: string;
-          avatarColor: string;
-        };
-        category: {
-          name: string;
-          slug: string;
-          color: string;
-        };
-      };
-    }> = [];
-
-    for (const t of allThreads) {
-      let rank = 0;
-      const inTitle = matchesSearch(t.title, normQ);
-      const inTags = matchesSearch(t.tags, normQ);
-      const inMeta =
-        matchesSearch(t.category.name, normQ) ||
-        matchesSearch(t.author.displayName, normQ) ||
-        matchesSearch(t.author.username, normQ);
-      const cleanBody = stripMarkdownForSearch(t.content);
-      const inBody = matchesSearch(cleanBody, normQ);
-      const commentHit = matchedCommentByThread.get(t.id);
-
-      if (inTitle) rank += 100;
-      if (inTags) rank += 60;
-      if (inMeta) rank += 35;
-      if (inBody) rank += 25;
-      if (commentHit) rank += commentHit.isAccepted ? 40 : 20;
-
-      if (rank === 0) continue;
-      if (t.isSolved) rank += 5;
-
-      const useCommentSnippet = !inBody && Boolean(commentHit);
-      const excerpt = useCommentSnippet && commentHit
-        ? `💬 @${commentHit.username}: ${commentHit.snippet}`
-        : buildContextualExcerpt(t.content, normQ, 140);
-
-      scoredThreads.push({
-        rank,
-        item: {
+    if (isFeedMode) {
+      const feedThreads = [
+        ...scoredThreads.slice(0, resultLimit).map(({ thread: t, snippet }) => ({
           id: t.id,
           title: t.title,
           slug: t.slug,
-          excerpt,
-          matchedAnchor:
-            useCommentSnippet && commentHit ? `#yorum-${commentHit.id}` : undefined,
-          tags: t.tags,
-          isSolved: t.isSolved,
-          hasVideo: hasEmbeddedVideoInMarkdown(t.content),
-          hasCode: t.content.includes('```'),
-          hasImage: t.content.includes('!['),
+          content: snippet ? `${t.previewContent.match(/^(?:!\[Görsel\]\([^)]+\)\s*|\[🎬[^\]]+\]\([^)]+\)\s*|```kod```\s*)+/)?.[0] || ''}${snippet}` : t.previewContent,
           views: t.views,
-          commentCount: t._count.comments,
+          isPinned: t.isPinned,
+          isLocked: t.isLocked,
+          isSolved: t.isSolved,
+          tags: t.tags,
+          createdAt: t.createdAt,
+          updatedAt: t.updatedAt,
+          score: t.score,
+          userVote:
+            currentUser && t.voteUserIds.includes(currentUser.id) ? 1 : 0,
+          isBookmarked:
+            Boolean(currentUser) &&
+            t.bookmarkedUserIds.includes(currentUser!.id),
+          commentCount: t.commentCount,
           author: t.author,
           category: t.category,
-        },
-      });
+          lastReply: t.lastReply,
+        })),
+        ...extraArchiveThreads.map((t) => ({
+          id: t.id,
+          title: t.title,
+          slug: t.slug,
+          content: t.excerpt || t.previewContent,
+          views: t.views,
+          isPinned: t.isPinned,
+          isLocked: t.isLocked,
+          isSolved: t.isSolved,
+          tags: t.tags,
+          createdAt: t.createdAt,
+          updatedAt: t.updatedAt,
+          score: t.score,
+          userVote:
+            currentUser && t.voteUserIds.includes(currentUser.id) ? 1 : 0,
+          isBookmarked:
+            Boolean(currentUser) &&
+            t.bookmarkedUserIds.includes(currentUser!.id),
+          commentCount: t.commentCount,
+          author: t.author,
+          category: t.category,
+          lastReply: t.lastReply,
+        })),
+      ].slice(0, resultLimit);
+
+      return NextResponse.json({ threads: feedThreads });
     }
 
-    scoredThreads.sort((a, b) => b.rank - a.rank || b.item.views - a.item.views);
-    const matchedThreads = scoredThreads.slice(0, 8).map((s) => s.item);
+    const matchedThreads = [
+      ...scoredThreads.slice(0, 8).map(({ thread: t, matchedComment, snippet }) => ({
+        id: t.id,
+        title: t.title,
+        slug: t.slug,
+        excerpt: snippet,
+        matchedAnchor: matchedComment ? `#yorum-${matchedComment.id}` : undefined,
+        tags: t.tags,
+        isSolved: t.isSolved,
+        hasVideo: t.hasVideo,
+        hasCode: t.hasCode,
+        hasImage: t.hasImage,
+        views: t.views,
+        commentCount: t.commentCount,
+        author: {
+          username: t.author.username,
+          displayName: t.author.displayName,
+          avatarColor: t.author.avatarColor,
+        },
+        category: {
+          name: t.category.name,
+          slug: t.category.slug,
+          color: t.category.color,
+        },
+      })),
+      ...extraArchiveThreads.slice(0, 4).map((t) => ({
+        id: t.id,
+        title: t.title,
+        slug: t.slug,
+        excerpt: t.excerpt,
+        tags: t.tags,
+        isSolved: t.isSolved,
+        hasVideo: t.hasVideo,
+        hasCode: t.hasCode,
+        hasImage: t.hasImage,
+        views: t.views,
+        commentCount: t.commentCount,
+        author: {
+          username: t.author.username,
+          displayName: t.author.displayName,
+          avatarColor: t.author.avatarColor,
+        },
+        category: {
+          name: t.category.name,
+          slug: t.category.slug,
+          color: t.category.color,
+        },
+      })),
+    ].slice(0, 8);
+
+    const searchTarget = normFull.replace(/^[@#]/, '');
 
     const matchedCategories = sidebarData.categories
       .filter(
         (c) =>
-          matchesSearch(c.name, normQ) || matchesSearch(c.description, normQ)
+          matchesSearch(c.name, searchTarget) ||
+          matchesSearch(c.description, searchTarget)
       )
       .slice(0, 4);
 
-    const matchedTags = Object.entries(tagCounts)
-      .sort((a, b) => b[1] - a[1])
-      .map(([tag, count]) => ({ tag, count }))
-      .filter((t) => matchesSearch(t.tag, normQ))
-      .slice(0, 6);
+    const matchedTags = corpus.allTags
+      .filter((t) => t.normTag.includes(searchTarget) || matchesSearch(t.tag, searchTarget))
+      .slice(0, 6)
+      .map(({ tag, count }) => ({ tag, count }));
 
-    const matchedUsers = allUsers
+    const matchedUsers = corpus.users
       .filter(
         (u) =>
-          matchesSearch(u.displayName, normQ) ||
-          matchesSearch(u.username, normQ)
+          u.normUsername.includes(searchTarget) ||
+          u.normDisplayName.includes(searchTarget) ||
+          matchesSearch(u.displayName, searchTarget) ||
+          matchesSearch(u.username, searchTarget)
       )
-      .slice(0, 5);
+      .slice(0, 6)
+      .map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName,
+        avatarColor: u.avatarColor,
+        reputation: u.reputation,
+        role: u.role,
+      }));
 
     const matchedNews = techNews
       .filter(
         (n) =>
-          matchesSearch(n.title, normQ) ||
-          matchesSearch(n.summary, normQ) ||
-          matchesSearch(n.category, normQ) ||
-          matchesSearch(stripMarkdownForSearch(n.content), normQ)
+          matchesSearch(n.title, searchTarget) ||
+          matchesSearch(n.summary, searchTarget) ||
+          matchesSearch(n.category, searchTarget) ||
+          matchesSearch(stripMarkdownForSearch(n.content), searchTarget)
       )
       .slice(0, 4)
       .map((n) => ({
@@ -364,13 +538,20 @@ export async function GET(request: Request) {
           hasEmbeddedVideoInMarkdown(n.content),
       }));
 
-    return NextResponse.json({
-      threads: matchedThreads,
-      categories: matchedCategories,
-      tags: matchedTags,
-      users: matchedUsers,
-      news: matchedNews,
-    });
+    return NextResponse.json(
+      {
+        threads: matchedThreads,
+        categories: matchedCategories,
+        tags: matchedTags,
+        users: matchedUsers,
+        news: matchedNews,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=10, stale-while-revalidate=30',
+        },
+      }
+    );
   } catch (error) {
     console.error('Search API error:', error);
     return NextResponse.json(
@@ -379,4 +560,3 @@ export async function GET(request: Request) {
     );
   }
 }
-

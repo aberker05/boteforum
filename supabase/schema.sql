@@ -184,14 +184,20 @@ CREATE TABLE IF NOT EXISTS "SiteSettings" (
 -- PERFORMANS İNDEKSLERİ (Foreign Key & Sorgu Optimizasyonu)
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS "idx_thread_category" ON "Thread"("categoryId");
-CREATE INDEX IF NOT EXISTS "idx_thread_author" ON "Thread"("authorId");
+CREATE INDEX IF NOT EXISTS "idx_thread_category_updated" ON "Thread"("categoryId", "updatedAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_thread_pinned_updated" ON "Thread"("isPinned" DESC, "updatedAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_thread_author" ON "Thread"("authorId", "createdAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_thread_solved" ON "Thread"("isSolved");
 CREATE INDEX IF NOT EXISTS "idx_thread_updated" ON "Thread"("updatedAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_comment_thread" ON "Comment"("threadId");
-CREATE INDEX IF NOT EXISTS "idx_comment_author" ON "Comment"("authorId");
+CREATE INDEX IF NOT EXISTS "idx_comment_thread_accepted" ON "Comment"("threadId", "isAccepted" DESC, "createdAt" ASC);
+CREATE INDEX IF NOT EXISTS "idx_comment_author" ON "Comment"("authorId", "isAccepted");
+CREATE INDEX IF NOT EXISTS "idx_user_role_reputation" ON "User"("role", "reputation" DESC);
 CREATE INDEX IF NOT EXISTS "idx_vote_thread" ON "Vote"("threadId");
 CREATE INDEX IF NOT EXISTS "idx_vote_comment" ON "Vote"("commentId");
-CREATE INDEX IF NOT EXISTS "idx_bookmark_user" ON "Bookmark"("userId");
+CREATE INDEX IF NOT EXISTS "idx_bookmark_user" ON "Bookmark"("userId", "createdAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_notification_user" ON "Notification"("userId", "isRead");
+CREATE INDEX IF NOT EXISTS "idx_notification_link" ON "Notification"("link");
 CREATE INDEX IF NOT EXISTS "idx_technews_comment_news" ON "TechNewsComment"("newsId");
 
 -- ============================================================================

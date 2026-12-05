@@ -24,7 +24,7 @@ import {
   Play,
 } from 'lucide-react';
 import { TechNewsItem, TECH_NEWS_CATEGORIES } from '@/lib/techNews';
-import { formatRelativeTime } from '@/lib/utils';
+import { formatRelativeTime, matchesSearch } from '@/lib/utils';
 import { hasEmbeddedVideoInMarkdown } from '@/lib/videoUtils';
 import { MarkdownEditor } from './MarkdownEditor';
 import { TopicVideoPicker } from './VideoEmbed';
@@ -173,13 +173,8 @@ export function TechNewsClient({ initialNews, currentUser }: TechNewsClientProps
     .filter((item) => {
       if (selectedCategory && item.category !== selectedCategory) return false;
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.title.toLowerCase().includes(q) ||
-          item.summary.toLowerCase().includes(q) ||
-          item.category.toLowerCase().includes(q) ||
-          item.source.toLowerCase().includes(q)
-        );
+        const combined = `${item.title} ${item.summary} ${item.category} ${item.source}`;
+        return matchesSearch(combined, searchQuery);
       }
       return true;
     })

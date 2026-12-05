@@ -43,6 +43,11 @@ export async function enablePostgresRls(table: RlsProtectedTable): Promise<void>
       prisma.$executeRaw`ALTER TABLE "Comment" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
       prisma.$executeRaw`ALTER TABLE "Vote" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
       prisma.$executeRaw`ALTER TABLE "Bookmark" ENABLE ROW LEVEL SECURITY`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_thread_pinned_updated" ON "Thread"("isPinned" DESC, "updatedAt" DESC)`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_thread_category_updated" ON "Thread"("categoryId", "updatedAt" DESC)`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_comment_thread_accepted" ON "Comment"("threadId", "isAccepted" DESC, "createdAt" ASC)`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_comment_author_accepted" ON "Comment"("authorId", "isAccepted")`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_user_role_reputation" ON "User"("role", "reputation" DESC)`.catch(() => {}),
     ]);
   }
 
@@ -64,6 +69,7 @@ export async function enablePostgresRls(table: RlsProtectedTable): Promise<void>
       break;
     case 'Notification':
       await prisma.$executeRaw`ALTER TABLE "Notification" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_notification_link" ON "Notification"("link")`.catch(() => {});
       break;
     case 'ContentReport':
       await prisma.$executeRaw`ALTER TABLE "ContentReport" ENABLE ROW LEVEL SECURITY`.catch(() => {});

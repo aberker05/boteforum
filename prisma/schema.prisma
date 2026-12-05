@@ -23,6 +23,8 @@ model User {
   comments    Comment[]
   votes       Vote[]
   bookmarks   Bookmark[]
+
+  @@index([role, reputation])
 }
 
 model Category {
@@ -59,6 +61,11 @@ model Thread {
   comments    Comment[]
   votes       Vote[]
   bookmarks   Bookmark[]
+
+  @@index([isPinned, updatedAt])
+  @@index([categoryId, updatedAt])
+  @@index([authorId, createdAt])
+  @@index([isSolved])
 }
 
 model Comment {
@@ -78,6 +85,9 @@ model Comment {
   replies     Comment[] @relation("CommentReplies")
 
   votes       Vote[]
+
+  @@index([threadId, isAccepted, createdAt])
+  @@index([authorId, isAccepted])
 }
 
 model Vote {
@@ -96,6 +106,8 @@ model Vote {
 
   @@unique([userId, threadId])
   @@unique([userId, commentId])
+  @@index([threadId])
+  @@index([commentId])
 }
 
 model Bookmark {
@@ -109,6 +121,7 @@ model Bookmark {
   thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@unique([userId, threadId])
+  @@index([userId, createdAt])
 }
 
 model TechNews {
