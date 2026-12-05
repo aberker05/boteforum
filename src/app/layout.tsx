@@ -9,7 +9,11 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { NavigationProgress } from '@/components/NavigationProgress';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { getCurrentUser } from '@/lib/auth';
-import { getSiteSettings, getFooterCategories } from '@/lib/siteSettings';
+import {
+  getSiteSettings,
+  getFooterCategories,
+  getSiteBaseUrl,
+} from '@/lib/siteSettings';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
   const tagline = settings.siteTagline || 'Teknoloji, Yazılım ve BÖTE Topluluk Forumu';
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : 'https://boteforum.vercel.app');
+  const siteUrl = getSiteBaseUrl();
 
   return {
     metadataBase: new URL(siteUrl),
@@ -43,7 +43,11 @@ export async function generateMetadata(): Promise<Metadata> {
       'Geliştirici Topluluğu',
     ],
     alternates: {
-      canonical: '/',
+      types: {
+        'application/rss+xml': [
+          { url: '/feed.xml', title: `${fullName} — RSS Beslemesi` },
+        ],
+      },
     },
     robots: {
       index: true,
@@ -63,11 +67,20 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: fullName,
       title: `${fullName} — ${tagline}`,
       description: settings.footerDescription,
+      images: [
+        {
+          url: '/api/og',
+          width: 1200,
+          height: 630,
+          alt: `${fullName} — ${tagline}`,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title: `${fullName} — ${tagline}`,
       description: settings.footerDescription,
+      images: ['/api/og'],
     },
     verification: {
       google:
@@ -214,9 +227,13 @@ export default async function RootLayout({
                         Veriler Neden İsteniyor?
                       </Link>
                     </li>
-                    <li>
+                    <li className="flex items-center gap-3">
                       <Link href="/sitemap.xml" className="font-mono hover:text-[#10B981] transition-colors">
                         sitemap.xml
+                      </Link>
+                      <span className="text-[#232730]">•</span>
+                      <Link href="/feed.xml" className="font-mono hover:text-[#F59E0B] transition-colors">
+                        feed.xml (RSS)
                       </Link>
                     </li>
                   </ul>

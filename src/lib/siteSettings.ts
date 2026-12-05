@@ -47,6 +47,23 @@ const globalForSiteSettings = globalThis as unknown as {
 const SITE_SETTINGS_TTL_MS = 300_000;
 const FOOTER_CATEGORIES_TTL_MS = 300_000;
 
+export function getSiteBaseUrl(): string {
+  const explicit = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  if (explicit && !explicit.includes('localhost') && !explicit.includes('127.0.0.1')) {
+    return explicit;
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  return 'https://boteforum.vercel.app';
+}
+
 export function invalidateCategoryCache() {
   globalForSiteSettings.footerCategoriesCache = undefined;
   invalidateHomeCache();

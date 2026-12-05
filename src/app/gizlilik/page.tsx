@@ -21,9 +21,23 @@ import { getSiteSettings } from '@/lib/siteSettings';
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+  const title = `Gizlilik Politikası, KVKK ve Veri Şeffaflığı — ${fullName}`;
+  const description = `${fullName} üzerinde hangi verilerin hangi amaçla istendiği, nasıl şifrelendiği, çerez politikası ve KVKK kapsamındaki kullanıcı haklarınız.`;
   return {
-    title: `Gizlilik Politikası, KVKK ve Veri Şeffaflığı — ${fullName}`,
-    description: `${fullName} üzerinde hangi verilerin hangi amaçla istendiği, nasıl şifrelendiği, çerez politikası ve KVKK kapsamındaki kullanıcı haklarınız.`,
+    title,
+    description,
+    alternates: {
+      canonical: '/gizlilik',
+    },
+    openGraph: {
+      title,
+      description,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

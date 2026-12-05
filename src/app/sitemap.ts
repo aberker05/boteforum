@@ -1,33 +1,30 @@
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma';
 import { getAllTechNews } from '@/lib/techNews';
+import { getSiteBaseUrl } from '@/lib/siteSettings';
 
 export const dynamic = 'force-dynamic';
 
-function getProductionBaseUrl(): string {
-  const explicit =
-    process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL;
-  if (explicit && !explicit.includes('localhost')) {
-    return explicit.replace(/\/$/, '');
-  }
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  }
-  return 'https://boteforum.vercel.app';
-}
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getProductionBaseUrl();
+  const baseUrl = getSiteBaseUrl();
 
-  const [threads, news] = await Promise.all([
+  const [threads, news, users] = await Promise.all([
     prisma.thread
       .findMany({
         select: { slug: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
-        take: 500,
+        take: 1000,
       })
       .catch(() => []),
     getAllTechNews().catch(() => []),
+    prisma.user
+      .findMany({
+        where: { role: { not: 'BANNED' } },
+        select: { username: true, createdAt: true },
+        orderBy: { reputation: 'desc' },
+        take: 300,
+      })
+      .catch(() => []),
   ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -83,5 +80,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticRoutes, ...threadRoutes, ...newsRoutes];
+  const userRoutes: MetadataRoute.Sitemap = users.map((u) => ({
+    url: `${baseUrl}/kullanici/${u.username}`,
+    lastModified: u.createdAt,
+    changeFrequency: 'weekly',
+    priority: 0.65,
+  }));
+
+  return [...staticRoutes, ...threadRoutes, ...newsRoutes, ...userRoutes];
 }

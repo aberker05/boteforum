@@ -8,10 +8,24 @@ import { SupportCenterClient } from '@/components/SupportCenterClient';
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+  const title = `Destek, Talep & Şikayet Merkezi — ${fullName}`;
+  const description =
+    'Site yönetimine teknik destek, yeni özellik/kategori talebi veya şikayet bildirimlerinizi doğrudan iletin.';
   return {
-    title: `Destek, Talep & Şikayet Merkezi — ${fullName}`,
-    description:
-      'Site yönetimine teknik destek, yeni özellik/kategori talebi veya şikayet bildirimlerinizi doğrudan iletin.',
+    title,
+    description,
+    alternates: {
+      canonical: '/destek',
+    },
+    openGraph: {
+      title,
+      description,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

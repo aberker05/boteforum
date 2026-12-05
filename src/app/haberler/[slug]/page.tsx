@@ -25,7 +25,7 @@ import {
   isPrefetchRequest,
   shouldCountView,
 } from '@/lib/security';
-import { getSiteSettings } from '@/lib/siteSettings';
+import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { TechNewsComments } from '@/components/TechNewsComments';
 import { TechNewsDetailActions } from '@/components/TechNewsDetailActions';
@@ -49,9 +49,38 @@ export async function generateMetadata({
   if (!item) {
     return { title: `Haber Bulunamadı — ${fullName}` };
   }
+  const siteUrl = getSiteBaseUrl();
+  const canonicalPath = `/haberler/${item.slug}`;
+  const ogImageUrl = `/api/og?type=news&slug=${encodeURIComponent(item.slug)}`;
+
   return {
     title: `${item.title} — ${fullName} Teknoloji Gündemi`,
     description: item.summary,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'article',
+      url: `${siteUrl}${canonicalPath}`,
+      siteName: fullName,
+      title: item.title,
+      description: item.summary,
+      section: item.category,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: item.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: item.title,
+      description: item.summary,
+      images: [ogImageUrl],
+    },
   };
 }
 

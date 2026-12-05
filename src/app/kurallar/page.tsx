@@ -17,9 +17,23 @@ import { LEVEL_TIERS } from '@/lib/badges';
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+  const title = `Topluluk Kuralları, Rozetler ve Gizlilik — ${fullName}`;
+  const description = `${fullName} topluluk ilkeleri, itibar puanı ve rozet sistemi rehberi ile gizlilik ve güvenlik politikası.`;
   return {
-    title: `Topluluk Kuralları, Rozetler ve Gizlilik — ${fullName}`,
-    description: `${fullName} topluluk ilkeleri, itibar puanı ve rozet sistemi rehberi ile gizlilik ve güvenlik politikası.`,
+    title,
+    description,
+    alternates: {
+      canonical: '/kurallar',
+    },
+    openGraph: {
+      title,
+      description,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

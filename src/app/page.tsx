@@ -1,8 +1,40 @@
 import React, { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { getCurrentUser } from '@/lib/auth';
 import { getAllTechNews } from '@/lib/techNews';
 import { getHomeSidebarData, getCachedHomeThreads } from '@/lib/homeCache';
+import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { HomeFeedClient } from '@/components/HomeFeedClient';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+  const tagline =
+    settings.siteTagline || 'Teknoloji, Yazılım ve BÖTE Topluluk Forumu';
+  const siteUrl = getSiteBaseUrl();
+
+  return {
+    title: `${fullName} — ${tagline}`,
+    description: settings.footerDescription,
+    alternates: {
+      canonical: '/',
+    },
+    openGraph: {
+      type: 'website',
+      url: siteUrl,
+      siteName: fullName,
+      title: `${fullName} — ${tagline}`,
+      description: settings.footerDescription,
+      images: [{ url: '/api/og', width: 1200, height: 630, alt: fullName }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${fullName} — ${tagline}`,
+      description: settings.footerDescription,
+      images: ['/api/og'],
+    },
+  };
+}
 
 interface HomeProps {
   searchParams: Promise<{

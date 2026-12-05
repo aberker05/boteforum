@@ -1,15 +1,35 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
-import { getSiteSettings } from '@/lib/siteSettings';
+import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { CommunityMembersClient } from '@/components/CommunityMembersClient';
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+  const siteUrl = getSiteBaseUrl();
+  const title = `Topluluk Üyeleri & Liderlik Tablosu — ${fullName}`;
+  const description = `${fullName} topluluğundaki geliştiriciler, BÖTE uzmanları, kabul edilen çözüm liderleri ve rütbe sıralaması.`;
   return {
-    title: `Topluluk Üyeleri & Liderlik Tablosu — ${fullName}`,
-    description: `${fullName} topluluğundaki geliştiriciler, BÖTE uzmanları, kabul edilen çözüm liderleri ve rütbe sıralaması.`,
+    title,
+    description,
+    alternates: {
+      canonical: '/uyeler',
+    },
+    openGraph: {
+      type: 'website',
+      url: `${siteUrl}/uyeler`,
+      siteName: fullName,
+      title,
+      description,
+      images: [{ url: '/api/og', width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ['/api/og'],
+    },
   };
 }
 

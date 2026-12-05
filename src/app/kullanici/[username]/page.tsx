@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { getSiteSettings } from '@/lib/siteSettings';
+import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { getUserBadges, getUserLevelInfo } from '@/lib/badges';
 import { sanitizeCardPreviewContent } from '@/lib/searchIndexCache';
 import { ProfileEditModal } from '@/components/ProfileEditModal';
@@ -112,10 +112,33 @@ export async function generateMetadata({
     return { title: `Kullanıcı Bulunamadı — ${fullName}` };
   }
 
+  const siteUrl = getSiteBaseUrl();
+  const canonicalPath = `/kullanici/${user.username}`;
+  const desc =
+    user.bio ||
+    `${user.displayName} kullanıcısının ${fullName} profili, açtığı konular ve katkıları.`;
+  const pageTitle = `${user.displayName} (@${user.username}) — ${fullName}`;
+
   return {
-    title: `${user.displayName} (@${user.username}) — ${fullName}`,
-    description:
-      user.bio || `${user.displayName} kullanıcısının ${fullName} profili, açtığı konular ve katkıları.`,
+    title: pageTitle,
+    description: desc,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'profile',
+      url: `${siteUrl}${canonicalPath}`,
+      siteName: fullName,
+      title: pageTitle,
+      description: desc,
+      images: [{ url: '/api/og', width: 1200, height: 630, alt: pageTitle }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pageTitle,
+      description: desc,
+      images: ['/api/og'],
+    },
   };
 }
 

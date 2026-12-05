@@ -31,7 +31,7 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { ThreadPollCard } from '@/components/ThreadPollCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { getPollByThreadId } from '@/lib/polls';
-import { getSiteSettings } from '@/lib/siteSettings';
+import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { formatRelativeTime } from '@/lib/utils';
 import {
   getClientIpFromHeaders,
@@ -110,12 +110,47 @@ export async function generateMetadata({
   }
 
   const cleanDesc = thread.content
+    .replace(/data:(?:image|video)\/[a-zA-Z0-9.+-]+;base64,[a-zA-Z0-9+/=\s]+/gi, '')
     .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
     .replace(/[#>*_`~-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
     .slice(0, 155);
+  const siteUrl = getSiteBaseUrl();
+  const canonicalPath = `/konu/${thread.slug}`;
+  const ogImageUrl = `/api/og?type=thread&slug=${encodeURIComponent(thread.slug)}`;
+
   return {
     title: `${thread.title} — ${fullName}`,
     description: cleanDesc,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'article',
+      url: `${siteUrl}${canonicalPath}`,
+      siteName: fullName,
+      title: thread.title,
+      description: cleanDesc,
+      publishedTime: thread.createdAt.toISOString(),
+      modifiedTime: thread.updatedAt.toISOString(),
+      authors: [thread.author.displayName],
+      section: thread.category.name,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: thread.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: thread.title,
+      description: cleanDesc,
+      images: [ogImageUrl],
+    },
   };
 }
 
