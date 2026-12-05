@@ -2,13 +2,40 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
-import { createNotification } from '@/lib/notifications';
+import {
+  createNotification,
+  hasExistingNotification,
+} from '@/lib/notifications';
 import { checkActionCooldown, verifyRequestOrigin } from '@/lib/security';
+
+async function adjustAuthorReputation(authorId: string, delta: 5 | -5) {
+  if (delta > 0) {
+    await prisma.user.update({
+      where: { id: authorId },
+      data: { reputation: { increment: 5 } },
+    });
+  } else {
+    const dec = await prisma.user.updateMany({
+      where: { id: authorId, reputation: { gte: 5 } },
+      data: { reputation: { decrement: 5 } },
+    });
+    if (dec.count === 0) {
+      await prisma.user.updateMany({
+        where: { id: authorId, reputation: { gt: 0 } },
+        data: { reputation: 0 },
+      });
+    }
+  }
+  invalidateUserCache(authorId);
+}
 
 export async function POST(request: Request) {
   try {
     if (!verifyRequestOrigin(request)) {
-      return NextResponse.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Geçersiz istek kaynağı.' },
+        { status: 403 }
+      );
     }
 
     const user = await getCurrentUser();
@@ -19,7 +46,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const cooldown = checkActionCooldown(user.id, 'vote', 400);
+    const cooldown = checkActionCooldown(user.id, 'vote', 500);
     if (!cooldown.allowed) {
       return NextResponse.json(
         { error: 'Çok hızlı işlem yapıyorsunuz, lütfen biraz bekleyin.' },
@@ -31,7 +58,10 @@ export async function POST(request: Request) {
     const { threadId, commentId } = body;
 
     if (threadId) {
-      const thread = await prisma.thread.findUnique({ where: { id: threadId } });
+      const thread = await prisma.thread.findUnique({
+        where: { id: String(threadId) },
+        select: { id: true, title: true, slug: true, authorId: true },
+      });
       if (!thread) {
         return NextResponse.json({ error: 'Konu bulunamadı.' }, { status: 404 });
       }
@@ -43,75 +73,72 @@ export async function POST(request: Request) {
         );
       }
 
-      const existing = await prisma.vote.findUnique({
+      // 1. Önce atomik silme dene: mevcut beğeni varsa yalnızca 1 istek siler
+      const deleted = await prisma.vote.deleteMany({
         where: {
-          userId_threadId: {
-            userId: user.id,
-            threadId,
-          },
+          userId: user.id,
+          threadId: thread.id,
         },
       });
 
-      if (existing && existing.value === 1) {
-        // Beğeniyi geri çek
-        await prisma.vote.delete({ where: { id: existing.id } });
-        prisma.user
-          .update({
-            where: { id: thread.authorId },
-            data: { reputation: { increment: -5 } },
-          })
-          .then(() => invalidateUserCache(thread.authorId))
-          .catch(() => {});
-      } else if (existing) {
-        await prisma.vote.update({
-          where: { id: existing.id },
-          data: { value: 1 },
-        });
-        prisma.user
-          .update({
-            where: { id: thread.authorId },
-            data: { reputation: { increment: 5 } },
-          })
-          .then(() => invalidateUserCache(thread.authorId))
-          .catch(() => {});
+      let userVote = 0;
+      if (deleted.count > 0) {
+        userVote = 0;
+        void adjustAuthorReputation(thread.authorId, -5).catch(() => {});
       } else {
-        await prisma.vote.create({
-          data: {
-            userId: user.id,
-            threadId,
-            value: 1,
-          },
-        });
+        // 2. Yoksa atomik oluşturma dene (eşzamanlı çift istekte benzersizlik kısıtı korur)
+        let created = false;
+        try {
+          await prisma.vote.create({
+            data: {
+              userId: user.id,
+              threadId: thread.id,
+              value: 1,
+            },
+          });
+          created = true;
+          userVote = 1;
+        } catch {
+          userVote = 1;
+        }
 
-        const shortTitle =
-          thread.title.length > 48
-            ? `${thread.title.length > 48 ? `${thread.title.slice(0, 48)}...` : thread.title}`
-            : thread.title;
+        if (created) {
+          const shortTitle =
+            thread.title.length > 48
+              ? `${thread.title.slice(0, 48)}...`
+              : thread.title;
+          const targetLink = `/konu/${thread.slug}`;
 
-        Promise.all([
-          prisma.user.update({
-            where: { id: thread.authorId },
-            data: { reputation: { increment: 5 } },
-          }),
-          createNotification({
-            userId: thread.authorId,
-            type: 'UPVOTE',
-            actorUsername: user.username,
-            actorDisplayName: user.displayName,
-            actorAvatarColor: user.avatarColor,
-            message: `"${shortTitle}" başlıklı konunuzu faydalı buldu (+5 puan).`,
-            link: `/konu/${thread.slug}`,
-          }),
-        ])
-          .then(() => invalidateUserCache(thread.authorId))
-          .catch(() => {});
+          void (async () => {
+            try {
+              await adjustAuthorReputation(thread.authorId, 5);
+              const alreadyNotified = await hasExistingNotification(
+                thread.authorId,
+                'UPVOTE',
+                user.username,
+                targetLink
+              );
+              if (!alreadyNotified) {
+                await createNotification({
+                  userId: thread.authorId,
+                  type: 'UPVOTE',
+                  actorUsername: user.username,
+                  actorDisplayName: user.displayName,
+                  actorAvatarColor: user.avatarColor,
+                  message: `"${shortTitle}" başlıklı konunuzu faydalı buldu (+5 puan).`,
+                  link: targetLink,
+                });
+              }
+            } catch {
+              // ignore background notification error
+            }
+          })();
+        }
       }
 
-      const votes = await prisma.vote.findMany({
-        where: { threadId, value: 1 },
+      const score = await prisma.vote.count({
+        where: { threadId: thread.id, value: 1 },
       });
-      const score = votes.length;
-      const userVote = votes.some((v) => v.userId === user.id) ? 1 : 0;
 
       invalidateHomeCache();
       return NextResponse.json({ score, userVote });
@@ -119,11 +146,18 @@ export async function POST(request: Request) {
 
     if (commentId) {
       const comment = await prisma.comment.findUnique({
-        where: { id: commentId },
-        include: { thread: true },
+        where: { id: String(commentId) },
+        select: {
+          id: true,
+          authorId: true,
+          thread: { select: { title: true, slug: true } },
+        },
       });
       if (!comment) {
-        return NextResponse.json({ error: 'Yorum bulunamadı.' }, { status: 404 });
+        return NextResponse.json(
+          { error: 'Yorum bulunamadı.' },
+          { status: 404 }
+        );
       }
 
       if (comment.authorId === user.id) {
@@ -133,74 +167,70 @@ export async function POST(request: Request) {
         );
       }
 
-      const existing = await prisma.vote.findUnique({
+      const deleted = await prisma.vote.deleteMany({
         where: {
-          userId_commentId: {
-            userId: user.id,
-            commentId,
-          },
+          userId: user.id,
+          commentId: comment.id,
         },
       });
 
-      if (existing && existing.value === 1) {
-        await prisma.vote.delete({ where: { id: existing.id } });
-        prisma.user
-          .update({
-            where: { id: comment.authorId },
-            data: { reputation: { increment: -5 } },
-          })
-          .then(() => invalidateUserCache(comment.authorId))
-          .catch(() => {});
-      } else if (existing) {
-        await prisma.vote.update({
-          where: { id: existing.id },
-          data: { value: 1 },
-        });
-        prisma.user
-          .update({
-            where: { id: comment.authorId },
-            data: { reputation: { increment: 5 } },
-          })
-          .then(() => invalidateUserCache(comment.authorId))
-          .catch(() => {});
+      let userVote = 0;
+      if (deleted.count > 0) {
+        userVote = 0;
+        void adjustAuthorReputation(comment.authorId, -5).catch(() => {});
       } else {
-        await prisma.vote.create({
-          data: {
-            userId: user.id,
-            commentId,
-            value: 1,
-          },
-        });
+        let created = false;
+        try {
+          await prisma.vote.create({
+            data: {
+              userId: user.id,
+              commentId: comment.id,
+              value: 1,
+            },
+          });
+          created = true;
+          userVote = 1;
+        } catch {
+          userVote = 1;
+        }
 
-        const shortTitle =
-          comment.thread.title.length > 48
-            ? `${comment.thread.title.slice(0, 48)}...`
-            : comment.thread.title;
+        if (created) {
+          const shortTitle =
+            comment.thread.title.length > 48
+              ? `${comment.thread.title.slice(0, 48)}...`
+              : comment.thread.title;
+          const targetLink = `/konu/${comment.thread.slug}#yorum-${comment.id}`;
 
-        Promise.all([
-          prisma.user.update({
-            where: { id: comment.authorId },
-            data: { reputation: { increment: 5 } },
-          }),
-          createNotification({
-            userId: comment.authorId,
-            type: 'UPVOTE',
-            actorUsername: user.username,
-            actorDisplayName: user.displayName,
-            actorAvatarColor: user.avatarColor,
-            message: `"${shortTitle}" konusundaki yanıtınızı faydalı buldu (+5 puan).`,
-            link: `/konu/${comment.thread.slug}#yorum-${comment.id}`,
-          }),
-        ])
-          .then(() => invalidateUserCache(comment.authorId))
-          .catch(() => {});
+          void (async () => {
+            try {
+              await adjustAuthorReputation(comment.authorId, 5);
+              const alreadyNotified = await hasExistingNotification(
+                comment.authorId,
+                'UPVOTE',
+                user.username,
+                targetLink
+              );
+              if (!alreadyNotified) {
+                await createNotification({
+                  userId: comment.authorId,
+                  type: 'UPVOTE',
+                  actorUsername: user.username,
+                  actorDisplayName: user.displayName,
+                  actorAvatarColor: user.avatarColor,
+                  message: `"${shortTitle}" konusundaki yanıtınızı faydalı buldu (+5 puan).`,
+                  link: targetLink,
+                });
+              }
+            } catch {
+              // ignore background notification error
+            }
+          })();
+        }
       }
 
-      const votes = await prisma.vote.findMany({
-        where: { commentId, value: 1 },
+      const score = await prisma.vote.count({
+        where: { commentId: comment.id, value: 1 },
       });
-      const score = votes.length;
-      const userVote = votes.some((v) => v.userId === user.id) ? 1 : 0;
 
       invalidateHomeCache();
       return NextResponse.json({ score, userVote });

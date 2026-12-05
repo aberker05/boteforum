@@ -12,8 +12,10 @@ const REPORT_REASONS = [
   'Diğer (Açıklama ekleyin)',
 ];
 
+import type { ReportTargetType } from '@/lib/reports';
+
 interface ReportModalButtonProps {
-  targetType: 'THREAD' | 'COMMENT';
+  targetType: ReportTargetType;
   targetId: string;
   isLoggedIn: boolean;
   compact?: boolean;

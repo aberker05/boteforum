@@ -78,6 +78,7 @@ interface AdminContentManagerProps {
   initialTechNews: TechNewsItem[];
   initialTechNewsComments: AdminTechNewsCommentItem[];
   categories: Array<{ id: string; name: string; color: string }>;
+  canCreateNews?: boolean;
 }
 
 export function AdminContentManager({
@@ -86,6 +87,7 @@ export function AdminContentManager({
   initialTechNews,
   initialTechNewsComments,
   categories,
+  canCreateNews = true,
 }: AdminContentManagerProps) {
   const router = useRouter();
   const [subTab, setSubTab] = useState<
@@ -652,7 +654,7 @@ export function AdminContentManager({
               Yeni Konu Ekle
             </button>
           )}
-          {subTab === 'news' && (
+          {subTab === 'news' && canCreateNews && (
             <button
               type="button"
               onClick={openCreateNews}

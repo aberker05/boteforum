@@ -15,13 +15,21 @@ import {
   deleteReportById,
   ensureReportTable,
 } from '@/lib/reports';
+import {
+  getTechNewsCommentById,
+  deleteTechNewsComment,
+  ensureTechNewsTable,
+} from '@/lib/techNews';
 import { ensurePollTables } from '@/lib/polls';
-import { deleteNotificationsByThreadSlug } from '@/lib/notifications';
+import {
+  createNotification,
+  deleteNotificationsByThreadSlug,
+} from '@/lib/notifications';
 
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== 'ADMIN') {
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'MODERATOR')) {
       return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 403 });
     }
 
@@ -102,8 +110,41 @@ export async function POST(request: Request) {
       }
       threadSlug = comment.thread.slug;
       targetSummary = `Yorum: ${comment.content}`;
+    } else if (targetType === 'NEWS_COMMENT') {
+      await ensureTechNewsTable();
+      const newsComment = await getTechNewsCommentById(String(targetId));
+      if (!newsComment) {
+        return NextResponse.json(
+          { error: 'Haber yorumu bulunamadı.' },
+          { status: 404 }
+        );
+      }
+      const newsRows = await prisma.$queryRaw<
+        Array<{ slug: string; title: string }>
+      >`SELECT "slug", "title" FROM "TechNews" WHERE "id" = ${newsComment.newsId} LIMIT 1`;
+      if (!newsRows[0]) {
+        return NextResponse.json(
+          { error: 'İlgili haber bulunamadı.' },
+          { status: 404 }
+        );
+      }
+      threadSlug = newsRows[0].slug;
+      targetSummary = `Haber Yorumu (${newsRows[0].title}): ${newsComment.content}`;
     } else {
       return NextResponse.json({ error: 'Geçersiz rapor türü.' }, { status: 400 });
+    }
+
+    await ensureReportTable();
+    const existingPending = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "ContentReport"
+      WHERE "reporterId" = ${user.id}
+        AND "targetType" = ${String(targetType)}
+        AND "targetId" = ${String(targetId)}
+        AND "status" = 'PENDING'
+      LIMIT 1
+    `;
+    if (existingPending[0]) {
+      return NextResponse.json({ report: existingPending[0], duplicate: true });
     }
 
     const report = await createContentReport({
@@ -115,6 +156,37 @@ export async function POST(request: Request) {
       reason,
       details,
     });
+
+    // Yönetici ve moderatörlere arka planda anlık şikayet bildirimi gönder
+    void (async () => {
+      try {
+        const staffUsers = await prisma.user.findMany({
+          where: { role: { in: ['ADMIN', 'MODERATOR'] } },
+          select: { id: true },
+        });
+        const label =
+          targetType === 'THREAD'
+            ? 'bir konuyu'
+            : targetType === 'NEWS_COMMENT'
+            ? 'bir haber yorumunu'
+            : 'bir forum yorumunu';
+        for (const staff of staffUsers) {
+          if (staff.id !== user.id) {
+            await createNotification({
+              userId: staff.id,
+              type: 'MENTION',
+              actorUsername: user.username,
+              actorDisplayName: user.displayName,
+              actorAvatarColor: user.avatarColor,
+              message: `${label} rapor etti (${String(reason).slice(0, 42)}).`,
+              link: '/admin?sekme=raporlar',
+            });
+          }
+        }
+      } catch {
+        // Bildirim hatası rapor kaydını engellemez
+      }
+    })();
 
     return NextResponse.json({ report });
   } catch (error) {
@@ -133,7 +205,7 @@ export async function PATCH(request: Request) {
     }
 
     const user = await getCurrentUser();
-    if (!user || user.role !== 'ADMIN') {
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'MODERATOR')) {
       return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 403 });
     }
 
@@ -196,6 +268,8 @@ export async function PATCH(request: Request) {
               .catch(() => null);
           }
         }
+      } else if (report.targetType === 'NEWS_COMMENT') {
+        await deleteTechNewsComment(report.targetId).catch(() => null);
       }
       await updateReportStatus(reportId, 'RESOLVED');
       invalidateHomeCache();

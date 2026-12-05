@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
+import { createNotification, extractMentions } from '@/lib/notifications';
 import {
   checkActionCooldown,
   validateMarkdownContent,
@@ -60,8 +61,10 @@ export async function POST(request: Request) {
     }
 
     await ensureTechNewsTable();
-    const targetNews = await prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "TechNews" WHERE "id" = ${String(newsId)} LIMIT 1
+    const targetNews = await prisma.$queryRaw<
+      Array<{ id: string; title: string; slug: string }>
+    >`
+      SELECT "id", "title", "slug" FROM "TechNews" WHERE "id" = ${String(newsId)} LIMIT 1
     `;
     if (!targetNews[0]) {
       return NextResponse.json(
@@ -70,6 +73,7 @@ export async function POST(request: Request) {
       );
     }
 
+    let parentCommentAuthorId: string | null = null;
     if (parentId) {
       const parentComment = await getTechNewsCommentById(String(parentId));
       if (!parentComment || parentComment.newsId !== String(newsId)) {
@@ -78,6 +82,7 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      parentCommentAuthorId = parentComment.authorId;
     }
 
     const created = await createTechNewsComment({
@@ -87,6 +92,54 @@ export async function POST(request: Request) {
       parentId: parentId ? String(parentId) : null,
     });
     invalidateUserCache(user.id);
+
+    // Alt yanıt ve @kullanici etiketlemeleri için arka planda bildirim gönder
+    void (async () => {
+      try {
+        const notifiedIds = new Set<string>([user.id]);
+        const newsTitle = targetNews[0].title;
+        const shortNewsTitle =
+          newsTitle.length > 45 ? `${newsTitle.slice(0, 45)}...` : newsTitle;
+        const commentLink = `/haberler/${targetNews[0].slug}#yorum-${created.id}`;
+
+        if (parentCommentAuthorId && !notifiedIds.has(parentCommentAuthorId)) {
+          notifiedIds.add(parentCommentAuthorId);
+          await createNotification({
+            userId: parentCommentAuthorId,
+            type: 'REPLY',
+            actorUsername: user.username,
+            actorDisplayName: user.displayName,
+            actorAvatarColor: user.avatarColor,
+            message: `"${shortNewsTitle}" haberindeki yorumunuza yanıt verdi.`,
+            link: commentLink,
+          });
+        }
+
+        const mentionedUsernames = extractMentions(content);
+        if (mentionedUsernames.length > 0) {
+          const mentionedUsers = await prisma.user.findMany({
+            where: { username: { in: mentionedUsernames } },
+            select: { id: true },
+          });
+          for (const mu of mentionedUsers) {
+            if (!notifiedIds.has(mu.id)) {
+              notifiedIds.add(mu.id);
+              await createNotification({
+                userId: mu.id,
+                type: 'MENTION',
+                actorUsername: user.username,
+                actorDisplayName: user.displayName,
+                actorAvatarColor: user.avatarColor,
+                message: `"${shortNewsTitle}" haber yorumunda sizden bahsetti.`,
+                link: commentLink,
+              });
+            }
+          }
+        }
+      } catch {
+        // Bildirim hatası yorum akışını etkilemez
+      }
+    })();
 
     return NextResponse.json({
       comment: {

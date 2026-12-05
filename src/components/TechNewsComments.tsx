@@ -12,11 +12,14 @@ import {
   Edit2,
   Award,
   AlertTriangle,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { TechNewsCommentItem } from '@/lib/techNews';
 import { getUserLevelInfo } from '@/lib/badges';
 import { MarkdownEditor } from './MarkdownEditor';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { ReportModalButton } from './ReportModalButton';
 import { UserAvatar } from './UserAvatar';
 import { formatRelativeTime } from '@/lib/utils';
 import { checkContentModeration } from '@/lib/moderation';
@@ -138,10 +141,42 @@ export function TechNewsComments({
   const [editContent, setEditContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   useEffect(() => {
     setCommentList(initialComments);
   }, [initialComments]);
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (typeof window === 'undefined') return;
+      const h = window.location.hash || '';
+      if (h.startsWith('#yorum-')) {
+        setHighlightedId(h.slice('#yorum-'.length));
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+
+  const handleCopyCommentLink = async (commentId: string) => {
+    if (typeof window === 'undefined') return;
+    const hash = `#yorum-${commentId}`;
+    const fullUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    window.history.replaceState(null, '', hash);
+    setHighlightedId(commentId);
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedId(commentId);
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === commentId ? null : curr));
+      }, 2000);
+    } catch {
+      // ignore
+    }
+  };
 
   const rootComments = commentList.filter((c) => !c.parentId);
   const getReplies = (parentId: string) =>
@@ -241,13 +276,20 @@ export function TechNewsComments({
     return (
       <div
         key={comment.id}
+        id={`yorum-${comment.id}`}
         className={
           isReply
-            ? 'mt-3 ml-2.5 sm:ml-9 border-l-2 border-[#232730] pl-2.5 sm:pl-4'
-            : ''
+            ? 'mt-3 ml-2.5 sm:ml-9 border-l-2 border-[#232730] pl-2.5 sm:pl-4 scroll-mt-24'
+            : 'scroll-mt-24'
         }
       >
-        <div className="rounded-md border border-[#232730] bg-[#15181E] p-3.5 sm:p-4">
+        <div
+          className={`rounded-md border p-3.5 sm:p-4 transition-all ${
+            highlightedId === comment.id
+              ? 'bg-[#10B981]/8 border-[#10B981] ring-1 ring-[#10B981]/45'
+              : 'bg-[#15181E] border-[#232730]'
+          }`}
+        >
           {/* Yazar Başlığı */}
           <div className="flex items-start sm:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[#232730]">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -300,9 +342,28 @@ export function TechNewsComments({
               )}
             </div>
 
-            <span className="text-xs font-mono text-[#8B949E] shrink-0">
-              {formatRelativeTime(comment.createdAt)}
-            </span>
+            <div className="flex items-center gap-2 shrink-0 text-xs font-mono text-[#8B949E]">
+              <span>{formatRelativeTime(comment.createdAt)}</span>
+              <button
+                type="button"
+                onClick={() => handleCopyCommentLink(comment.id)}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  copiedId === comment.id
+                    ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
+                    : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#10B981]'
+                }`}
+                title="Yorum Bağlantısını Kopyala"
+              >
+                {copiedId === comment.id ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>Kopyalandı</span>
+                  </>
+                ) : (
+                  <Link2 className="w-3 h-3" />
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Yorum İçeriği veya Düzenleme Formu */}
@@ -356,31 +417,42 @@ export function TechNewsComments({
               )}
             </div>
 
-            {canModify && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingId(comment.id);
-                    setEditContent(comment.content);
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/40 transition-colors cursor-pointer"
-                  title="Yorumu Düzenle"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                  <span>Düzenle</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(comment.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-rose-400 hover:border-rose-500/40 transition-colors cursor-pointer"
-                  title="Yorumu Sil"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Sil</span>
-                </button>
-              </div>
-            )}
+            <div className="flex items-center gap-1.5">
+              {currentUser?.id !== comment.author.id && (
+                <ReportModalButton
+                  targetType="NEWS_COMMENT"
+                  targetId={comment.id}
+                  isLoggedIn={!!currentUser}
+                  compact
+                />
+              )}
+
+              {canModify && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(comment.id);
+                      setEditContent(comment.content);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/40 transition-colors cursor-pointer"
+                    title="Yorumu Düzenle"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Düzenle</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(comment.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#0D0F12] border border-[#232730] text-[#8B949E] hover:text-rose-400 hover:border-rose-500/40 transition-colors cursor-pointer"
+                    title="Yorumu Sil"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Sil</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Yanıt Yazma Formu */}
@@ -394,12 +466,11 @@ export function TechNewsComments({
                   {error}
                 </div>
               )}
-              <textarea
+              <MarkdownEditor
                 rows={3}
                 value={replyContent}
-                onChange={(e) => setReplyContent(e.target.value)}
-                placeholder={`@${comment.author.username} kullanıcısına yanıtınız...`}
-                className="w-full p-3 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+                onChange={setReplyContent}
+                placeholder={`@${comment.author.username} kullanıcısına yanıtınız... (@ ile etiketleyebilirsiniz)`}
               />
               <div className="mt-2 flex justify-end gap-2">
                 <button

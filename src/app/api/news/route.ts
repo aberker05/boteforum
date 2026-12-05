@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { deleteNotificationsByNewsSlug } from '@/lib/notifications';
+import { ensureReportTable } from '@/lib/reports';
 import {
   validateContentLength,
   validateMarkdownContent,
@@ -252,7 +255,23 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Haber ID gerekli.' }, { status: 400 });
     }
 
+    const targetRows = await prisma.$queryRaw<Array<{ slug: string }>>`
+      SELECT "slug" FROM "TechNews" WHERE "id" = ${id} LIMIT 1
+    `.catch(() => []);
+
     await deleteTechNews(id);
+
+    if (targetRows[0]?.slug) {
+      await deleteNotificationsByNewsSlug(targetRows[0].slug).catch(() => {});
+      await ensureReportTable()
+        .then(() =>
+          prisma.$executeRaw`
+            DELETE FROM "ContentReport"
+            WHERE "targetType" = 'NEWS_COMMENT' AND "threadSlug" = ${targetRows[0].slug}
+          `
+        )
+        .catch(() => {});
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Delete tech news error:', error);

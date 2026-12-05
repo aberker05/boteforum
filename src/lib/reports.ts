@@ -1,9 +1,11 @@
 import { prisma, enablePostgresRls } from './prisma';
 
+export type ReportTargetType = 'THREAD' | 'COMMENT' | 'NEWS_COMMENT';
+
 export interface ContentReportItem {
   id: string;
   reporterId: string;
-  targetType: 'THREAD' | 'COMMENT';
+  targetType: ReportTargetType;
   targetId: string;
   threadSlug: string;
   targetSummary: string;
@@ -85,7 +87,7 @@ export async function getAllReports(): Promise<ContentReportItem[]> {
 
 export async function createContentReport(input: {
   reporterId: string;
-  targetType: 'THREAD' | 'COMMENT';
+  targetType: ReportTargetType;
   targetId: string;
   threadSlug: string;
   targetSummary: string;

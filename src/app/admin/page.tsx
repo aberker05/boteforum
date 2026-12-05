@@ -14,9 +14,11 @@ import { AdminDashboard } from '@/components/AdminDashboard';
 export default async function AdminPage() {
   const user = await getCurrentUser();
 
-  if (!user || user.role !== 'ADMIN') {
+  if (!user || (user.role !== 'ADMIN' && user.role !== 'MODERATOR')) {
     redirect('/');
   }
+
+  const isAdmin = user.role === 'ADMIN';
 
   const [
     users,
@@ -33,26 +35,28 @@ export default async function AdminPage() {
     solvedThreadsCount,
     totalCommentsCount,
   ] = await Promise.all([
-    prisma.user.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 300,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        displayName: true,
-        avatarColor: true,
-        role: true,
-        reputation: true,
-        createdAt: true,
-        _count: {
+    isAdmin
+      ? prisma.user.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 300,
           select: {
-            threads: true,
-            comments: true,
+            id: true,
+            username: true,
+            email: true,
+            displayName: true,
+            avatarColor: true,
+            role: true,
+            reputation: true,
+            createdAt: true,
+            _count: {
+              select: {
+                threads: true,
+                comments: true,
+              },
+            },
           },
-        },
-      },
-    }),
+        })
+      : Promise.resolve([]),
     prisma.category.findMany({
       orderBy: { order: 'asc' },
       include: {
@@ -107,7 +111,7 @@ export default async function AdminPage() {
     getAllTechNews(),
     getAllTechNewsCommentsForAdmin(),
     getAllReports(),
-    getAllSupportTickets(),
+    isAdmin ? getAllSupportTickets() : Promise.resolve([]),
     getSiteSettings(),
     prisma.user.count(),
     prisma.thread.count(),
@@ -118,6 +122,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       currentAdminId={user.id}
+      viewerRole={isAdmin ? 'ADMIN' : 'MODERATOR'}
       stats={{
         totalUsers: totalUsersCount,
         totalThreads: totalThreadsCount,
@@ -137,4 +142,3 @@ export default async function AdminPage() {
     />
   );
 }
-

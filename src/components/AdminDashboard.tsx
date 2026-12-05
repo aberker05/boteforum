@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -84,6 +84,7 @@ export interface AdminCategoryItem {
 
 interface AdminDashboardProps {
   currentAdminId: string;
+  viewerRole?: 'ADMIN' | 'MODERATOR';
   stats: {
     totalUsers: number;
     totalThreads: number;
@@ -104,6 +105,7 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({
   currentAdminId,
+  viewerRole = 'ADMIN',
   stats,
   users: initialUsers,
   categories: initialCategories,
@@ -116,9 +118,21 @@ export function AdminDashboard({
   initialSiteSettings = DEFAULT_SITE_SETTINGS,
 }: AdminDashboardProps) {
   const router = useRouter();
+  const isAdmin = viewerRole === 'ADMIN';
   const [activeTab, setActiveTab] = useState<
     'branding' | 'content' | 'users' | 'categories' | 'reports' | 'support'
   >('content');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('sekme');
+    if (tab === 'raporlar') {
+      setActiveTab('reports');
+    } else if (tab === 'destek' && isAdmin) {
+      setActiveTab('support');
+    }
+  }, [isAdmin]);
   const [users, setUsers] = useState<AdminUserItem[]>(initialUsers);
   const [categories, setCategories] = useState<AdminCategoryItem[]>(initialCategories);
   const [reports, setReports] = useState<ContentReportItem[]>(initialReports);
@@ -538,10 +552,13 @@ export function AdminDashboard({
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-[#E6EDF3]">
               {siteSettings.siteNamePrimary}
-              {siteSettings.siteNameAccent} Yönetim Paneli
+              {siteSettings.siteNameAccent}{' '}
+              {isAdmin ? 'Yönetim Paneli' : 'Moderasyon Paneli'}
             </h1>
             <p className="text-xs text-[#8B949E] mt-0.5">
-              İçerikleri, üye yetkilerini, kategorileri, raporları ve destek/şikayet taleplerini yönetin.
+              {isAdmin
+                ? 'İçerikleri, üye yetkilerini, kategorileri, raporları ve destek/şikayet taleplerini yönetin.'
+                : 'Topluluk konularını, yorumları ve üye içerik şikayet raporlarını denetleyin.'}
             </p>
           </div>
         </div>
@@ -619,8 +636,14 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* Ekrana Tam Sığan Duyarlı 6'lı Yönetim Sekme Seçici */}
-      <div className="rounded-md border border-[#232730] bg-[#15181E] p-1.5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5">
+      {/* Ekrana Tam Sığan Duyarlı Yönetim / Moderasyon Sekme Seçici */}
+      <div
+        className={`rounded-md border border-[#232730] bg-[#15181E] p-1.5 grid gap-1.5 ${
+          isAdmin
+            ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
+            : 'grid-cols-2'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setActiveTab('content')}
@@ -645,68 +668,72 @@ export function AdminDashboard({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('branding')}
-          className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
-            activeTab === 'branding'
-              ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
-              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <Palette className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Site &amp; Logo</span>
-          </span>
-        </button>
+        {isAdmin && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveTab('branding')}
+              className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
+                activeTab === 'branding'
+                  ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Palette className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Site &amp; Logo</span>
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('users')}
-          className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
-            activeTab === 'users'
-              ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
-              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Kullanıcılar</span>
-          </span>
-          <span
-            className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
-              activeTab === 'users'
-                ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
-                : 'bg-[#15181E] text-[#8B949E]'
-            }`}
-          >
-            {users.length}
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('users')}
+              className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
+                activeTab === 'users'
+                  ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Kullanıcılar</span>
+              </span>
+              <span
+                className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
+                  activeTab === 'users'
+                    ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
+                    : 'bg-[#15181E] text-[#8B949E]'
+                }`}
+              >
+                {users.length}
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('categories')}
-          className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
-            activeTab === 'categories'
-              ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
-              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Kategoriler</span>
-          </span>
-          <span
-            className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
-              activeTab === 'categories'
-                ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
-                : 'bg-[#15181E] text-[#8B949E]'
-            }`}
-          >
-            {categories.length}
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('categories')}
+              className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
+                activeTab === 'categories'
+                  ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
+                  : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#343B48]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Kategoriler</span>
+              </span>
+              <span
+                className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
+                  activeTab === 'categories'
+                    ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
+                    : 'bg-[#15181E] text-[#8B949E]'
+                }`}
+              >
+                {categories.length}
+              </span>
+            </button>
+          </>
+        )}
 
         <button
           type="button"
@@ -734,31 +761,33 @@ export function AdminDashboard({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('support')}
-          className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
-            activeTab === 'support'
-              ? 'bg-[#F59E0B] text-[#0D0F12] border-[#F59E0B]'
-              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#F59E0B]/40'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Destek &amp; Talep</span>
-          </span>
-          <span
-            className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
-              openTicketsCount > 0
-                ? 'bg-[#F59E0B] text-[#0D0F12]'
-                : activeTab === 'support'
-                ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
-                : 'bg-[#15181E] text-[#8B949E]'
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('support')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
+              activeTab === 'support'
+                ? 'bg-[#F59E0B] text-[#0D0F12] border-[#F59E0B]'
+                : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#F59E0B]/40'
             }`}
           >
-            {openTicketsCount > 0 ? `${openTicketsCount} Açık` : tickets.length}
-          </span>
-        </button>
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Destek &amp; Talep</span>
+            </span>
+            <span
+              className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
+                openTicketsCount > 0
+                  ? 'bg-[#F59E0B] text-[#0D0F12]'
+                  : activeTab === 'support'
+                  ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
+                  : 'bg-[#15181E] text-[#8B949E]'
+              }`}
+            >
+              {openTicketsCount > 0 ? `${openTicketsCount} Açık` : tickets.length}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* İÇERİK & YORUM YÖNETİMİ SEKMESİ */}
@@ -768,6 +797,7 @@ export function AdminDashboard({
           initialComments={comments}
           initialTechNews={techNews}
           initialTechNewsComments={techNewsComments}
+          canCreateNews={isAdmin}
           categories={categories.map((c) => ({
             id: c.id,
             name: c.name,
@@ -777,7 +807,7 @@ export function AdminDashboard({
       )}
 
       {/* SİTE & LOGO AYARLARI SEKMESİ */}
-      {activeTab === 'branding' && (
+      {isAdmin && activeTab === 'branding' && (
         <form
           onSubmit={handleSaveSiteSettings}
           className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
@@ -1626,10 +1656,16 @@ export function AdminDashboard({
                           className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold uppercase border ${
                             report.targetType === 'THREAD'
                               ? 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30'
+                              : report.targetType === 'NEWS_COMMENT'
+                              ? 'bg-[#3B82F6]/15 text-[#60A5FA] border-[#3B82F6]/35'
                               : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30'
                           }`}
                         >
-                          {report.targetType === 'THREAD' ? 'KONU ŞİKAYETİ' : 'YORUM ŞİKAYETİ'}
+                          {report.targetType === 'THREAD'
+                            ? 'KONU ŞİKAYETİ'
+                            : report.targetType === 'NEWS_COMMENT'
+                            ? 'HABER YORUM ŞİKAYETİ'
+                            : 'YORUM ŞİKAYETİ'}
                         </span>
 
                         <span
@@ -1688,11 +1724,19 @@ export function AdminDashboard({
                       <div className="flex flex-wrap items-center gap-2">
                         {report.threadSlug && (
                           <Link
-                            href={`/konu/${report.threadSlug}`}
+                            href={
+                              report.targetType === 'NEWS_COMMENT'
+                                ? `/haberler/${report.threadSlug}#yorum-${report.targetId}`
+                                : report.targetType === 'COMMENT'
+                                ? `/konu/${report.threadSlug}#yorum-${report.targetId}`
+                                : `/konu/${report.threadSlug}`
+                            }
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-[#232730] bg-[#15181E] text-[#E6EDF3] hover:border-[#10B981]/50 transition-colors"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-[#10B981]" />
-                            Konuya Git
+                            {report.targetType === 'NEWS_COMMENT'
+                              ? 'Habere Git'
+                              : 'Konuya Git'}
                           </Link>
                         )}
 
@@ -1720,15 +1764,17 @@ export function AdminDashboard({
                           </>
                         )}
 
-                        <button
-                          type="button"
-                          disabled={loadingId === report.id}
-                          onClick={() => handleDeleteReportRecord(report.id)}
-                          className="p-1.5 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#15181E] transition-colors cursor-pointer"
-                          title="Rapor Kaydını Sil"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            disabled={loadingId === report.id}
+                            onClick={() => handleDeleteReportRecord(report.id)}
+                            className="p-1.5 rounded-md text-[#8B949E] hover:text-rose-400 hover:bg-[#15181E] transition-colors cursor-pointer"
+                            title="Rapor Kaydını Sil"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

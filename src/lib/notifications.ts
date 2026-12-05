@@ -163,6 +163,38 @@ export async function deleteNotificationsByThreadSlug(slug: string) {
   `;
 }
 
+export async function deleteNotificationsByNewsSlug(slug: string) {
+  if (!slug) return;
+  await ensureNotificationTable();
+  const exactLink = `/haberler/${slug}`;
+  const hashPattern = `/haberler/${slug}#%`;
+  const queryPattern = `/haberler/${slug}?%`;
+  await prisma.$executeRaw`
+    DELETE FROM "Notification"
+    WHERE "link" = ${exactLink}
+       OR "link" LIKE ${hashPattern}
+       OR "link" LIKE ${queryPattern}
+  `;
+}
+
+export async function hasExistingNotification(
+  userId: string,
+  type: NotificationType,
+  actorUsername: string,
+  link: string
+): Promise<boolean> {
+  await ensureNotificationTable();
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Notification"
+    WHERE "userId" = ${userId}
+      AND "type" = ${type}
+      AND "actorUsername" = ${actorUsername}
+      AND "link" = ${link}
+    LIMIT 1
+  `;
+  return Boolean(rows[0]);
+}
+
 /**
  * Metin içerisindeki @kullanici_adi etiketlerini ayıklar (en fazla 5 kullanıcı).
  */

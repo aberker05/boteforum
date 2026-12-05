@@ -1198,7 +1198,7 @@ export function Navbar({
                           <Users className="w-3.5 h-3.5 text-[#F59E0B]" />
                           Topluluk & Liderlik
                         </Link>
-                        {user.role === 'ADMIN' && (
+                        {(user.role === 'ADMIN' || user.role === 'MODERATOR') && (
                           <Link
                             href="/admin"
                             prefetch={true}
@@ -1206,7 +1206,9 @@ export function Navbar({
                             className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#10B981] hover:bg-[#0D0F12] transition-colors"
                           >
                             <Shield className="w-3.5 h-3.5" />
-                            Yönetim Paneli
+                            {user.role === 'ADMIN'
+                              ? 'Yönetim Paneli'
+                              : 'Moderasyon Paneli'}
                           </Link>
                         )}
                         <Link
@@ -1367,17 +1369,21 @@ export function Navbar({
 
         {user ? (
           <Link
-            href={user.role === 'ADMIN' ? '/admin' : `/kullanici/${user.username}`}
+            href={
+              user.role === 'ADMIN' || user.role === 'MODERATOR'
+                ? '/admin'
+                : `/kullanici/${user.username}`
+            }
             className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2.5 rounded-md text-[10px] font-semibold transition-colors ${
               pathname.startsWith('/kullanici') || pathname.startsWith('/admin')
                 ? 'text-[#10B981]'
                 : 'text-[#8B949E]'
             }`}
           >
-            {user.role === 'ADMIN' ? (
+            {user.role === 'ADMIN' || user.role === 'MODERATOR' ? (
               <>
                 <Shield className="w-4 h-4" />
-                <span>Yönetim</span>
+                <span>{user.role === 'ADMIN' ? 'Yönetim' : 'Moderasyon'}</span>
               </>
             ) : (
               <>
