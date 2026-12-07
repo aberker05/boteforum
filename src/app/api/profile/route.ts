@@ -6,11 +6,16 @@ import {
   invalidateUserCache,
   signToken,
   getPasswordVersion,
+  isReservedUsername,
   COOKIE_NAME,
+  OAUTH_UNSET_PREFIX,
 } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
+import { invalidateTechNewsCache } from '@/lib/techNews';
+import { ensureNotificationTable } from '@/lib/notifications';
 import { checkContentModeration } from '@/lib/moderation';
 import {
+  checkActionCooldown,
   checkLoginRateLimit,
   recordFailedLogin,
   clearLoginAttempts,
@@ -20,6 +25,7 @@ import {
   validatePasswordStrength,
   verifyRequestOrigin,
 } from '@/lib/security';
+
 const SAFE_AVATAR_DATA_IMAGE_REGEX =
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i;
 const TRUSTED_AVATAR_HOSTS = new Set([
@@ -57,7 +63,10 @@ function isValidAvatarPayload(raw: string): boolean {
 export async function PATCH(request: Request) {
   try {
     if (!verifyRequestOrigin(request)) {
-      return NextResponse.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Geçersiz istek kaynağı.' },
+        { status: 403 }
+      );
     }
 
     const user = await getCurrentUser();
@@ -67,6 +76,7 @@ export async function PATCH(request: Request) {
 
     const body = await request.json();
     const {
+      username,
       displayName,
       bio,
       avatarColor,
@@ -76,7 +86,11 @@ export async function PATCH(request: Request) {
     } = body;
 
     if (displayName !== undefined) {
-      const nameLen = validateContentLength(String(displayName), 40, 'Görünen ad');
+      const nameLen = validateContentLength(
+        String(displayName),
+        40,
+        'Görünen ad'
+      );
       if (!nameLen.valid) {
         return NextResponse.json({ error: nameLen.error }, { status: 400 });
       }
@@ -109,19 +123,78 @@ export async function PATCH(request: Request) {
     });
 
     if (!fullUser) {
-      return NextResponse.json({ error: 'Kullanıcı bulunamadı.' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Kullanıcı bulunamadı.' },
+        { status: 404 }
+      );
     }
 
-    // Şifre güncelleme isteği varsa doğrula (Brute-Force korumalı)
-    let hashedNewPassword: string | undefined;
-    if (newPassword) {
-      if (!currentPassword) {
+    // Kullanıcı adı (@username) güncelleme isteği varsa doğrula
+    let cleanUsername = fullUser.username;
+    let usernameChanged = false;
+    if (
+      typeof username === 'string' &&
+      username.trim().toLowerCase() !== fullUser.username
+    ) {
+      const candidate = username
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '');
+      if (candidate !== username.trim().toLowerCase()) {
         return NextResponse.json(
-          { error: 'Şifre değiştirmek için mevcut şifrenizi girmelisiniz.' },
+          {
+            error:
+              'Kullanıcı adı yalnızca küçük İngilizce harf, rakam ve alt çizgi (_) içerebilir.',
+          },
           { status: 400 }
         );
       }
+      if (candidate.length < 3 || candidate.length > 24) {
+        return NextResponse.json(
+          { error: 'Kullanıcı adı 3 ile 24 karakter arasında olmalıdır.' },
+          { status: 400 }
+        );
+      }
+      if (fullUser.role !== 'ADMIN' && isReservedUsername(candidate)) {
+        return NextResponse.json(
+          { error: 'Bu kullanıcı adı sistem tarafından ayrılmıştır.' },
+          { status: 400 }
+        );
+      }
+      const modUser = checkContentModeration(candidate);
+      if (!modUser.isClean) {
+        return NextResponse.json(
+          { error: 'Kullanıcı adı uygunsuz ifadeler içeremez.' },
+          { status: 400 }
+        );
+      }
+      const cd = checkActionCooldown(user.id, 'username_change', 30_000);
+      if (!cd.allowed) {
+        return NextResponse.json(
+          {
+            error: `Kullanıcı adını tekrar değiştirmeden önce lütfen ${cd.waitSeconds} saniye bekleyin.`,
+          },
+          { status: 429 }
+        );
+      }
+      const existingUsername = await prisma.user.findUnique({
+        where: { username: candidate },
+        select: { id: true },
+      });
+      if (existingUsername && existingUsername.id !== user.id) {
+        return NextResponse.json(
+          { error: 'Bu kullanıcı adı başka bir üye tarafından kullanılıyor.' },
+          { status: 409 }
+        );
+      }
+      cleanUsername = candidate;
+      usernameChanged = true;
+    }
 
+    // Şifre güncelleme / ilk yerel şifre belirleme (Google OAuth hesapları dahil)
+    const isOAuthUnset = fullUser.password.startsWith(OAUTH_UNSET_PREFIX);
+    let hashedNewPassword: string | undefined;
+    if (newPassword) {
       const ip = getClientIp(request);
       const ipRate = checkRateLimit(`profile_pw_ip:${ip}`, 15, 10 * 60 * 1000);
       if (!ipRate.allowed) {
@@ -133,42 +206,48 @@ export async function PATCH(request: Request) {
         );
       }
 
-      const pwAttemptKey = `profile_pw:${user.id}`;
-      const pwRateCheck = checkLoginRateLimit(pwAttemptKey);
-      if (!pwRateCheck.allowed) {
-        const minutes = Math.ceil((pwRateCheck.retryAfterSeconds || 60) / 60);
-        return NextResponse.json(
-          {
-            error: `Çok fazla hatalı mevcut şifre denemesi nedeniyle şifre değiştirme işlemi ${minutes} dakika geçici olarak kilitlendi.`,
-          },
-          { status: 429 }
-        );
-      }
+      if (!isOAuthUnset) {
+        if (!currentPassword) {
+          return NextResponse.json(
+            { error: 'Şifre değiştirmek için mevcut şifrenizi girmelisiniz.' },
+            { status: 400 }
+          );
+        }
 
-      const validPassword = await bcrypt.compare(
-        String(currentPassword),
-        fullUser.password
-      );
-      if (!validPassword) {
-        const fail = recordFailedLogin(pwAttemptKey);
-        return NextResponse.json(
-          {
-            error: fail.locked
-              ? '5 hatalı deneme sonucu şifre değiştirme işlemi 15 dakika kilitlendi.'
-              : `Mevcut şifreniz hatalı. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
-          },
-          { status: 400 }
-        );
-      }
+        const pwAttemptKey = `profile_pw:${user.id}`;
+        const pwRateCheck = checkLoginRateLimit(pwAttemptKey);
+        if (!pwRateCheck.allowed) {
+          const minutes = Math.ceil((pwRateCheck.retryAfterSeconds || 60) / 60);
+          return NextResponse.json(
+            {
+              error: `Çok fazla hatalı mevcut şifre denemesi nedeniyle şifre değiştirme işlemi ${minutes} dakika geçici olarak kilitlendi.`,
+            },
+            { status: 429 }
+          );
+        }
 
-      clearLoginAttempts(pwAttemptKey);
+        const validPassword = await bcrypt.compare(
+          String(currentPassword),
+          fullUser.password
+        );
+        if (!validPassword) {
+          const fail = recordFailedLogin(pwAttemptKey);
+          return NextResponse.json(
+            {
+              error: fail.locked
+                ? '5 hatalı deneme sonucu şifre değiştirme işlemi 15 dakika kilitlendi.'
+                : `Mevcut şifreniz hatalı. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
+            },
+            { status: 400 }
+          );
+        }
+
+        clearLoginAttempts(pwAttemptKey);
+      }
 
       const pwCheck = validatePasswordStrength(String(newPassword));
       if (!pwCheck.valid) {
-        return NextResponse.json(
-          { error: pwCheck.error },
-          { status: 400 }
-        );
+        return NextResponse.json({ error: pwCheck.error }, { status: 400 });
       }
 
       hashedNewPassword = await bcrypt.hash(String(newPassword), 10);
@@ -198,6 +277,7 @@ export async function PATCH(request: Request) {
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
+        username: cleanUsername,
         displayName: displayName ? displayName.trim() : user.displayName,
         bio: bio !== undefined ? bio.trim() : user.bio,
         avatarColor: avatarColor || user.avatarColor,
@@ -216,17 +296,29 @@ export async function PATCH(request: Request) {
       },
     });
 
+    if (usernameChanged) {
+      await ensureNotificationTable()
+        .then(() =>
+          prisma.$executeRaw`
+            UPDATE "Notification"
+            SET "actorUsername" = ${cleanUsername}
+            WHERE "actorUsername" = ${fullUser.username}
+          `
+        )
+        .catch(() => {});
+    }
+
     invalidateUserCache(user.id);
     invalidateHomeCache();
 
-    const response = NextResponse.json({ user: updated });
-    if (hashedNewPassword) {
-      // Şifre değiştirildiğinde mevcut cihazın oturumunu yeni parola sürümüyle yenile; diğer cihazlardaki eski çerezler geçersiz olur
+    const response = NextResponse.json({ user: updated, usernameChanged });
+    if (hashedNewPassword || usernameChanged) {
+      const effectivePassword = hashedNewPassword || fullUser.password;
       const freshToken = await signToken({
         userId: updated.id,
         username: updated.username,
         role: updated.role,
-        pwdVer: getPasswordVersion(hashedNewPassword),
+        pwdVer: getPasswordVersion(effectivePassword),
       });
       response.cookies.set(COOKIE_NAME, freshToken, {
         httpOnly: true,
@@ -242,6 +334,159 @@ export async function PATCH(request: Request) {
     console.error('Profile update error:', error);
     return NextResponse.json(
       { error: 'Profil güncellenirken bir hata oluştu.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    if (!verifyRequestOrigin(request)) {
+      return NextResponse.json(
+        { error: 'Geçersiz istek kaynağı.' },
+        { status: 403 }
+      );
+    }
+
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Yetkisiz işlem.' }, { status: 401 });
+    }
+
+    const ip = getClientIp(request);
+    const ipRate = checkRateLimit(`profile_del_ip:${ip}`, 10, 10 * 60 * 1000);
+    if (!ipRate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Çok fazla deneme yapıldı. Lütfen ${ipRate.retryAfterSeconds} saniye bekleyin.`,
+        },
+        { status: 429 }
+      );
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { confirmUsername, currentPassword } = body;
+
+    const fullUser = await prisma.user.findUnique({
+      where: { id: user.id },
+    });
+    if (!fullUser) {
+      return NextResponse.json(
+        { error: 'Kullanıcı bulunamadı.' },
+        { status: 404 }
+      );
+    }
+
+    if (
+      !confirmUsername ||
+      String(confirmUsername).trim().toLowerCase() !== fullUser.username
+    ) {
+      return NextResponse.json(
+        {
+          error: `Onay için kendi kullanıcı adınızı (${fullUser.username}) doğru yazmalısınız.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (fullUser.role === 'ADMIN') {
+      const adminCount = await prisma.user.count({
+        where: { role: 'ADMIN' },
+      });
+      if (adminCount <= 1) {
+        return NextResponse.json(
+          {
+            error:
+              'Sistemdeki tek yönetici hesabını silemezsiniz. Önce başka bir üyeye yönetici yetkisi devredin.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const isOAuthUnset = fullUser.password.startsWith(OAUTH_UNSET_PREFIX);
+    if (!isOAuthUnset) {
+      if (!currentPassword) {
+        return NextResponse.json(
+          {
+            error:
+              'Hesabınızı kalıcı olarak silmek için mevcut şifrenizi girmelisiniz.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const delAttemptKey = `profile_del_pw:${user.id}`;
+      const rateCheck = checkLoginRateLimit(delAttemptKey);
+      if (!rateCheck.allowed) {
+        const minutes = Math.ceil((rateCheck.retryAfterSeconds || 60) / 60);
+        return NextResponse.json(
+          {
+            error: `Çok fazla hatalı şifre denemesi nedeniyle işlem ${minutes} dakika kilitlendi.`,
+          },
+          { status: 429 }
+        );
+      }
+
+      const valid = await bcrypt.compare(
+        String(currentPassword),
+        fullUser.password
+      );
+      if (!valid) {
+        const fail = recordFailedLogin(delAttemptKey);
+        return NextResponse.json(
+          {
+            error: fail.locked
+              ? '5 hatalı deneme sonucu işlem 15 dakika kilitlendi.'
+              : `Mevcut şifreniz hatalı. (Kalan deneme hakkı: ${fail.remainingAttempts})`,
+          },
+          { status: 400 }
+        );
+      }
+      clearLoginAttempts(delAttemptKey);
+    }
+
+    // İlişkili tüm yan tablo verilerini ve ana kullanıcı kaydını (Cascade) kalıcı olarak sil
+    await Promise.all([
+      prisma.$executeRaw`DELETE FROM "TechNewsComment" WHERE "authorId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "ThreadPollVote" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "Notification" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "PasswordReset" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "SupportTicket" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "ContentReport" WHERE "reporterId" = ${user.id}`.catch(
+        () => {}
+      ),
+    ]);
+
+    await prisma.user.delete({ where: { id: user.id } });
+
+    invalidateUserCache(user.id);
+    invalidateHomeCache();
+    invalidateTechNewsCache();
+
+    const response = NextResponse.json({ success: true });
+    response.cookies.set(COOKIE_NAME, '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      sameSite: 'lax',
+      maxAge: 0,
+    });
+    return response;
+  } catch (error) {
+    console.error('Delete own profile error:', error);
+    return NextResponse.json(
+      { error: 'Hesap silinirken bir hata oluştu.' },
       { status: 500 }
     );
   }

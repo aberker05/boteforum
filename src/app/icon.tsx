@@ -1,0 +1,12 @@
+import { renderAppIconImage } from '@/lib/appIcon';
+
+export const runtime = 'nodejs';
+export const size = {
+  width: 32,
+  height: 32,
+};
+export const contentType = 'image/png';
+
+export default function Icon() {
+  return renderAppIconImage(32, { rounded: true });
+}

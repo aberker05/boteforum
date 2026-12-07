@@ -10,6 +10,7 @@ const JWT_SECRET = getJwtSecretKey();
 export const COOKIE_NAME = 'novaforum_session';
 export const OAUTH_STATE_COOKIE = 'novaforum_oauth_state';
 export const OAUTH_NEXT_COOKIE = 'novaforum_oauth_next';
+export const OAUTH_UNSET_PREFIX = 'OAUTH_UNSET:';
 
 const RESERVED_OAUTH_USERNAMES = new Set([
   'admin',
@@ -23,15 +24,30 @@ const RESERVED_OAUTH_USERNAMES = new Set([
   'support',
   'destek',
   'boteforum',
+  'novaforum',
   'official',
   'resmi',
   'security',
   'guvenlik',
   'help',
   'api',
+  'uyeler',
+  'haberler',
+  'konu',
+  'kullanici',
+  'kurallar',
+  'gizlilik',
+  'giris',
+  'kayit',
+  'yeni_konu',
+  'sifremi_unuttum',
   'null',
   'undefined',
 ]);
+
+export function isReservedUsername(username: string): boolean {
+  return RESERVED_OAUTH_USERNAMES.has(username.trim().toLowerCase());
+}
 
 export function sanitizeNextPath(raw?: string | null): string {
   if (!raw || typeof raw !== 'string') return '/';
@@ -169,7 +185,7 @@ export async function findOrCreateGoogleUser(email: string, displayName: string)
       data: {
         username: finalUsername,
         email: cleanEmail,
-        password: randomPassword,
+        password: `${OAUTH_UNSET_PREFIX}${randomPassword}`,
         displayName: formattedName,
         bio: 'Google hesabı ile katıldı.',
         avatarColor: randomColor,

@@ -12,7 +12,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, OAUTH_UNSET_PREFIX } from '@/lib/auth';
 import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { getUserBadges, getUserLevelInfo } from '@/lib/badges';
 import { sanitizeCardPreviewContent } from '@/lib/searchIndexCache';
@@ -360,10 +360,14 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
           {isOwnProfile && (
             <div className="shrink-0">
               <ProfileEditModal
+                initialUsername={profileUser.username}
                 initialDisplayName={profileUser.displayName}
                 initialEmail={profileUser.email}
                 initialBio={profileUser.bio || ''}
                 initialColor={profileUser.avatarColor}
+                hasLocalPassword={
+                  !profileUser.password.startsWith(OAUTH_UNSET_PREFIX)
+                }
               />
             </div>
           )}

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ShieldCheck, Activity, Terminal } from 'lucide-react';
@@ -17,6 +17,13 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+export const viewport: Viewport = {
+  themeColor: '#0D0F12',
+  colorScheme: 'dark',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
   const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
@@ -30,6 +37,12 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${fullName}`,
     },
     description: settings.footerDescription,
+    manifest: '/manifest.webmanifest',
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: fullName,
+    },
     keywords: [
       fullName,
       'BÖTE',

@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { signToken, getPasswordVersion, COOKIE_NAME } from '@/lib/auth';
+import {
+  signToken,
+  getPasswordVersion,
+  COOKIE_NAME,
+  OAUTH_UNSET_PREFIX,
+} from '@/lib/auth';
 import {
   checkLoginRateLimit,
   recordFailedLogin,
@@ -75,7 +80,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const valid = await bcrypt.compare(String(password), user.password);
+    const isOAuthUnset = user.password.startsWith(OAUTH_UNSET_PREFIX);
+    const compareTarget = isOAuthUnset
+      ? user.password.slice(OAUTH_UNSET_PREFIX.length)
+      : user.password;
+    const rawMatch = await bcrypt.compare(String(password), compareTarget);
+    const valid = !isOAuthUnset && rawMatch;
     if (!valid) {
       const fail = recordFailedLogin(normalizedIdentifier);
       return NextResponse.json(

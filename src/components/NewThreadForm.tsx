@@ -79,7 +79,48 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
           if (typeof parsed.customTopic === 'string') setCustomTopic(parsed.customTopic);
           if (typeof parsed.tags === 'string') setTags(parsed.tags);
           if (typeof parsed.content === 'string') setContent(parsed.content);
-          if (parsed.title || parsed.content || parsed.tags) {
+          if (typeof parsed.hasPoll === 'boolean') setHasPoll(parsed.hasPoll);
+          if (typeof parsed.pollQuestion === 'string') {
+            setPollQuestion(parsed.pollQuestion);
+          }
+          if (Array.isArray(parsed.pollOptions)) {
+            const cleanedOptions = parsed.pollOptions
+              .filter((opt: unknown): opt is string => typeof opt === 'string')
+              .slice(0, 6);
+            while (cleanedOptions.length < 2) {
+              cleanedOptions.push('');
+            }
+            setPollOptions(cleanedOptions);
+          }
+          if (typeof parsed.hasVideo === 'boolean') setHasVideo(parsed.hasVideo);
+          if (typeof parsed.videoUrl === 'string') setVideoUrl(parsed.videoUrl);
+          if (typeof parsed.videoTitle === 'string') {
+            setVideoTitle(parsed.videoTitle);
+          }
+          if (typeof parsed.videoSource === 'string') {
+            setVideoSource(parsed.videoSource);
+          }
+
+          const hasPollDraft =
+            Boolean(parsed.hasPoll) &&
+            (Boolean(parsed.pollQuestion) ||
+              (Array.isArray(parsed.pollOptions) &&
+                parsed.pollOptions.some(
+                  (opt: unknown) =>
+                    typeof opt === 'string' && opt.trim().length > 0
+                )));
+          const hasVideoDraft =
+            Boolean(parsed.hasVideo) &&
+            Boolean(parsed.videoUrl || parsed.videoTitle || parsed.videoSource);
+
+          if (
+            parsed.title ||
+            parsed.content ||
+            parsed.tags ||
+            parsed.customTopic ||
+            hasPollDraft ||
+            hasVideoDraft
+          ) {
             setDraftSavedTime(parsed.savedAt || 'Az önce');
           }
         }
@@ -103,11 +144,23 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
 
     const timer = setTimeout(() => {
       try {
+        const hasPollInput =
+          hasPoll &&
+          (pollQuestion.trim().length > 0 ||
+            pollOptions.some((opt) => opt.trim().length > 0));
+        const hasVideoInput =
+          hasVideo &&
+          (videoUrl.trim().length > 0 ||
+            videoTitle.trim().length > 0 ||
+            videoSource.trim().length > 0);
+
         const hasAnyInput =
           title.trim().length > 0 ||
           content.trim().length > 0 ||
           tags.trim().length > 0 ||
-          customTopic.trim().length > 0;
+          customTopic.trim().length > 0 ||
+          hasPollInput ||
+          hasVideoInput;
 
         if (!hasAnyInput) {
           window.localStorage.removeItem(NEW_THREAD_DRAFT_KEY);
@@ -128,6 +181,13 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
             customTopic,
             tags,
             content,
+            hasPoll,
+            pollQuestion,
+            pollOptions,
+            hasVideo,
+            videoUrl,
+            videoTitle,
+            videoSource,
             savedAt: nowStr,
           })
         );
@@ -138,7 +198,21 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [title, categoryId, customTopic, tags, content, draftHydrated]);
+  }, [
+    title,
+    categoryId,
+    customTopic,
+    tags,
+    content,
+    hasPoll,
+    pollQuestion,
+    pollOptions,
+    hasVideo,
+    videoUrl,
+    videoTitle,
+    videoSource,
+    draftHydrated,
+  ]);
 
   const handleClearDraft = () => {
     setTitle('');
