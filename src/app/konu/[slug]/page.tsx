@@ -1,6 +1,7 @@
 import React, { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import {
@@ -180,9 +181,12 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     const viewerKey = user ? `u:${user.id}` : `ip:${getClientIpFromHeaders(reqHeaders)}`;
     if (shouldCountView(`thread:${thread.id}:${viewerKey}`)) {
       displayedViews += 1;
-      prisma.$executeRaw`
-        UPDATE "Thread" SET "views" = "views" + 1 WHERE "id" = ${thread.id}
-      `.catch(() => {});
+      const threadIdForView = thread.id;
+      after(async () => {
+        await prisma.$executeRaw`
+          UPDATE "Thread" SET "views" = "views" + 1 WHERE "id" = ${threadIdForView}
+        `.catch(() => {});
+      });
     }
   }
 

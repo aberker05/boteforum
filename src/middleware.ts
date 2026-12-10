@@ -32,16 +32,27 @@ export async function middleware(request: NextRequest) {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
 
-    if ((isAdminPage || isAdminApi) && payload.role !== 'ADMIN') {
+    if (!payload?.userId) {
+      throw new Error('Invalid session payload');
+    }
+
+    if (payload.role === 'BANNED') {
       if (isAdminApi) {
         return NextResponse.json(
-          { error: 'Yönetici yetkisi gereklidir.' },
+          { error: 'Hesabınız askıya alınmıştır.' },
           { status: 403 }
         );
       }
-      return NextResponse.redirect(new URL('/', request.url));
+      const bannedUrl = new URL('/giris', request.url);
+      bannedUrl.searchParams.set('error', 'hesap_askiya_alindi');
+      const res = NextResponse.redirect(bannedUrl);
+      res.cookies.delete(COOKIE_NAME);
+      return res;
     }
 
+    // Not: /admin sayfası (ADMIN + MODERATOR) ve /api/admin/* uç noktaları (yalnızca ADMIN)
+    // kendi sunucu katmanlarında getCurrentUser() ile anlık veritabanı rolünü ve pwdVer değerini doğrular.
+    // Böylece oturumu açıkken MODERATOR/ADMIN yetkisi verilen üyeler çıkış yapmadan panele erişebilir.
     return NextResponse.next();
   } catch {
     if (isAdminApi) {
@@ -49,11 +60,12 @@ export async function middleware(request: NextRequest) {
     }
     const loginUrl = new URL('/giris', request.url);
     loginUrl.searchParams.set('sonraki', targetAfterLogin);
-    return NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(loginUrl);
+    res.cookies.delete(COOKIE_NAME);
+    return res;
   }
 }
 
 export const config = {
   matcher: ['/admin/:path*', '/api/admin/:path*', '/yeni-konu/:path*'],
 };
-

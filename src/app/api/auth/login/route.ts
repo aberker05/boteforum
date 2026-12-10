@@ -4,8 +4,8 @@ import { prisma } from '@/lib/prisma';
 import {
   signToken,
   getPasswordVersion,
+  parseStoredPassword,
   COOKIE_NAME,
-  OAUTH_UNSET_PREFIX,
 } from '@/lib/auth';
 import {
   checkLoginRateLimit,
@@ -80,12 +80,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const isOAuthUnset = user.password.startsWith(OAUTH_UNSET_PREFIX);
-    const compareTarget = isOAuthUnset
-      ? user.password.slice(OAUTH_UNSET_PREFIX.length)
-      : user.password;
-    const rawMatch = await bcrypt.compare(String(password), compareTarget);
-    const valid = !isOAuthUnset && rawMatch;
+    const parsedPw = parseStoredPassword(user.password);
+    const rawMatch = await bcrypt.compare(String(password), parsedPw.bcryptHash);
+    const valid = !parsedPw.isOAuthUnset && rawMatch;
     if (!valid) {
       const fail = recordFailedLogin(normalizedIdentifier);
       return NextResponse.json(

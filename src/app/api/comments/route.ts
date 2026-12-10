@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
@@ -102,9 +102,9 @@ export async function POST(request: Request) {
       },
     });
 
-    // Yanıtı kullanıcıya anında döndür; puan, konu son aktivite zamanı ve bildirim işlemlerini arka planda yürüt
+    // Yanıtı kullanıcıya anında döndür; puan, konu son aktivite zamanı ve bildirim işlemlerini serverless-güvenli after() ile yürüt
     invalidateHomeCache();
-    void (async () => {
+    after(async () => {
       try {
         await Promise.all([
           prisma.user.update({
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
       } catch (bgErr) {
         console.error('Comment background task error:', bgErr);
       }
-    })();
+    });
 
     invalidateHomeCache();
     return NextResponse.json({

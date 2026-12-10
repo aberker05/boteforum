@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma, enablePostgresRls } from '@/lib/prisma';
-import { invalidateUserCache } from '@/lib/auth';
+import { invalidateUserCache, VERIFIED_PWD_PREFIX } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { isEmailConfigured, sendPasswordResetEmail } from '@/lib/email';
 import {
@@ -316,7 +316,7 @@ export async function PATCH(request: Request) {
 
     await prisma.user.update({
       where: { id: resetRecord.userId },
-      data: { password: hashedPassword },
+      data: { password: `${VERIFIED_PWD_PREFIX}${hashedPassword}` },
     });
     invalidateUserCache(resetRecord.userId);
 

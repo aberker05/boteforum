@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
@@ -93,8 +93,8 @@ export async function POST(request: Request) {
     });
     invalidateUserCache(user.id);
 
-    // Alt yanıt ve @kullanici etiketlemeleri için arka planda bildirim gönder
-    void (async () => {
+    // Alt yanıt ve @kullanici etiketlemeleri için serverless-güvenli after() ile arka planda bildirim gönder
+    after(async () => {
       try {
         const notifiedIds = new Set<string>([user.id]);
         const newsTitle = targetNews[0].title;
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       } catch {
         // Bildirim hatası yorum akışını etkilemez
       }
-    })();
+    });
 
     return NextResponse.json({
       comment: {

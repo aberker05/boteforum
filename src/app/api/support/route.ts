@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { createNotification } from '@/lib/notifications';
@@ -132,7 +132,7 @@ export async function POST(request: Request) {
     });
 
     // Site yöneticilerine (ADMIN) arka planda anlık bildirim gönder
-    void (async () => {
+    after(async () => {
       try {
         const admins = await prisma.user.findMany({
           where: { role: 'ADMIN' },
@@ -151,14 +151,14 @@ export async function POST(request: Request) {
               actorDisplayName: user.displayName,
               actorAvatarColor: user.avatarColor,
               message: `yeni bir destek/talep bildirimi gönderdi: "${shortSub}"`,
-              link: '/admin',
+              link: '/admin?sekme=destek',
             });
           }
         }
       } catch {
         // ignore notification errors
       }
-    })();
+    });
 
     return NextResponse.json({
       ticket: {
@@ -230,17 +230,19 @@ export async function PATCH(request: Request) {
         updated.subject.length > 42
           ? `${updated.subject.slice(0, 42)}...`
           : updated.subject;
-      void createNotification({
-        userId: updated.userId,
-        type: 'SOLUTION',
-        actorUsername: user.username,
-        actorDisplayName: user.displayName,
-        actorAvatarColor: user.avatarColor,
-        message: adminReply
-          ? `"${shortSub}" başlıklı destek/talep bildiriminizi yanıtladı.`
-          : `"${shortSub}" başlıklı talebinizi çözüldü olarak işaretledi.`,
-        link: '/destek',
-      }).catch(() => {});
+      after(async () => {
+        await createNotification({
+          userId: updated.userId,
+          type: 'SOLUTION',
+          actorUsername: user.username,
+          actorDisplayName: user.displayName,
+          actorAvatarColor: user.avatarColor,
+          message: adminReply
+            ? `"${shortSub}" başlıklı destek/talep bildiriminizi yanıtladı.`
+            : `"${shortSub}" başlıklı talebinizi çözüldü olarak işaretledi.`,
+          link: '/destek',
+        }).catch(() => {});
+      });
     }
 
     return NextResponse.json({ ticket: updated });

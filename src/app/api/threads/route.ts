@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
@@ -357,8 +357,8 @@ export async function POST(request: Request) {
       await createPollForThread(thread.id, poll.question, poll.options);
     }
 
-    // Puan artırma ve @etiket bildirimlerini yanıtı geciktirmeden arka planda yürüt
-    void (async () => {
+    // Puan artırma ve @etiket bildirimlerini yanıtı geciktirmeden serverless-güvenli after() ile arka planda yürüt
+    after(async () => {
       try {
         await prisma.user.update({
           where: { id: user.id },
@@ -392,7 +392,7 @@ export async function POST(request: Request) {
       } catch (bgErr) {
         console.error('Thread background task error:', bgErr);
       }
-    })();
+    });
 
     invalidateHomeCache();
     return NextResponse.json({ thread });

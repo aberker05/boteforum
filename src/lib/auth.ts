@@ -11,6 +11,33 @@ export const COOKIE_NAME = 'novaforum_session';
 export const OAUTH_STATE_COOKIE = 'novaforum_oauth_state';
 export const OAUTH_NEXT_COOKIE = 'novaforum_oauth_next';
 export const OAUTH_UNSET_PREFIX = 'OAUTH_UNSET:';
+export const VERIFIED_PWD_PREFIX = 'VERIFIED_PWD:';
+
+export function parseStoredPassword(storedPassword: string): {
+  isOAuthUnset: boolean;
+  isEmailVerified: boolean;
+  bcryptHash: string;
+} {
+  if (storedPassword.startsWith(OAUTH_UNSET_PREFIX)) {
+    return {
+      isOAuthUnset: true,
+      isEmailVerified: true,
+      bcryptHash: storedPassword.slice(OAUTH_UNSET_PREFIX.length),
+    };
+  }
+  if (storedPassword.startsWith(VERIFIED_PWD_PREFIX)) {
+    return {
+      isOAuthUnset: false,
+      isEmailVerified: true,
+      bcryptHash: storedPassword.slice(VERIFIED_PWD_PREFIX.length),
+    };
+  }
+  return {
+    isOAuthUnset: false,
+    isEmailVerified: false,
+    bcryptHash: storedPassword,
+  };
+}
 
 const RESERVED_OAUTH_USERNAMES = new Set([
   'admin',
@@ -141,12 +168,36 @@ function sanitizeUsernameFromEmail(email: string): string {
   return prefix.length >= 3 ? prefix : `google_${prefix || 'user'}`;
 }
 
-export async function findOrCreateGoogleUser(email: string, displayName: string) {
+export async function claimOrCreateGoogleUser(
+  email: string,
+  displayName: string
+) {
   const cleanEmail = email.trim().toLowerCase();
+  let revokedUnverifiedPassword = false;
 
   let user = await prisma.user.findUnique({
     where: { email: cleanEmail },
   });
+
+  if (user && user.role !== 'BANNED') {
+    const parsedPw = parseStoredPassword(user.password);
+    if (!parsedPw.isEmailVerified) {
+      // Pre-Account Takeover Koruması: E-posta sahipliği doğrulanmadan açılmış yerel hesabın
+      // şifresini ve aktif oturumlarını (pwdVer değişimiyle) Google doğrulaması anında düşür.
+      const freshRandomHash = await bcrypt.hash(
+        `google_oauth_claim_${Date.now()}_${Math.random()}`,
+        10
+      );
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          password: `${OAUTH_UNSET_PREFIX}${freshRandomHash}`,
+        },
+      });
+      invalidateUserCache(user.id);
+      revokedUnverifiedPassword = true;
+    }
+  }
 
   if (!user) {
     const totalUsers = await prisma.user.count();
@@ -195,6 +246,11 @@ export async function findOrCreateGoogleUser(email: string, displayName: string)
     });
   }
 
+  return { user, revokedUnverifiedPassword };
+}
+
+export async function findOrCreateGoogleUser(email: string, displayName: string) {
+  const { user } = await claimOrCreateGoogleUser(email, displayName);
   return user;
 }
 

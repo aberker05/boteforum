@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
@@ -84,7 +84,9 @@ export async function POST(request: Request) {
       let userVote = 0;
       if (deleted.count > 0) {
         userVote = 0;
-        void adjustAuthorReputation(thread.authorId, -5).catch(() => {});
+        after(async () => {
+          await adjustAuthorReputation(thread.authorId, -5).catch(() => {});
+        });
       } else {
         // 2. Yoksa atomik oluşturma dene (eşzamanlı çift istekte benzersizlik kısıtı korur)
         let created = false;
@@ -109,7 +111,7 @@ export async function POST(request: Request) {
               : thread.title;
           const targetLink = `/konu/${thread.slug}`;
 
-          void (async () => {
+          after(async () => {
             try {
               await adjustAuthorReputation(thread.authorId, 5);
               const alreadyNotified = await hasExistingNotification(
@@ -132,7 +134,7 @@ export async function POST(request: Request) {
             } catch {
               // ignore background notification error
             }
-          })();
+          });
         }
       }
 
@@ -177,7 +179,9 @@ export async function POST(request: Request) {
       let userVote = 0;
       if (deleted.count > 0) {
         userVote = 0;
-        void adjustAuthorReputation(comment.authorId, -5).catch(() => {});
+        after(async () => {
+          await adjustAuthorReputation(comment.authorId, -5).catch(() => {});
+        });
       } else {
         let created = false;
         try {
@@ -201,7 +205,7 @@ export async function POST(request: Request) {
               : comment.thread.title;
           const targetLink = `/konu/${comment.thread.slug}#yorum-${comment.id}`;
 
-          void (async () => {
+          after(async () => {
             try {
               await adjustAuthorReputation(comment.authorId, 5);
               const alreadyNotified = await hasExistingNotification(
@@ -224,7 +228,7 @@ export async function POST(request: Request) {
             } catch {
               // ignore background notification error
             }
-          })();
+          });
         }
       }
 

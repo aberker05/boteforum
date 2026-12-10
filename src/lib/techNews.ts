@@ -977,14 +977,14 @@ export const getTechNewsBySlug = cache(async function getTechNewsBySlugImpl(
   };
 });
 
-export function incrementTechNewsViews(id: string): void {
+export async function incrementTechNewsViews(id: string): Promise<void> {
   if (globalForTechNews.techNewsListCache) {
     const target = globalForTechNews.techNewsListCache.data.find((n) => n.id === id);
     if (target) {
       target.views = Number(target.views) + 1;
     }
   }
-  prisma.$executeRaw`
+  await prisma.$executeRaw`
     UPDATE "TechNews" SET "views" = "views" + 1 WHERE "id" = ${id}
   `.catch(() => {});
 }

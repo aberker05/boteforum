@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     });
 
     // Yönetici ve moderatörlere arka planda anlık şikayet bildirimi gönder
-    void (async () => {
+    after(async () => {
       try {
         const staffUsers = await prisma.user.findMany({
           where: { role: { in: ['ADMIN', 'MODERATOR'] } },
@@ -186,7 +186,7 @@ export async function POST(request: Request) {
       } catch {
         // Bildirim hatası rapor kaydını engellemez
       }
-    })();
+    });
 
     return NextResponse.json({ report });
   } catch (error) {

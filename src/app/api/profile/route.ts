@@ -7,8 +7,9 @@ import {
   signToken,
   getPasswordVersion,
   isReservedUsername,
+  parseStoredPassword,
   COOKIE_NAME,
-  OAUTH_UNSET_PREFIX,
+  VERIFIED_PWD_PREFIX,
 } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { invalidateTechNewsCache } from '@/lib/techNews';
@@ -191,8 +192,32 @@ export async function PATCH(request: Request) {
       usernameChanged = true;
     }
 
+    // E-posta güncelleme isteği varsa format ve benzersizlik kontrolü yap
+    let cleanEmail = fullUser.email;
+    let emailChanged = false;
+    if (email && email.trim().toLowerCase() !== fullUser.email) {
+      cleanEmail = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return NextResponse.json(
+          { error: 'Lütfen geçerli bir e-posta adresi girin.' },
+          { status: 400 }
+        );
+      }
+      const emailExists = await prisma.user.findUnique({
+        where: { email: cleanEmail },
+      });
+      if (emailExists) {
+        return NextResponse.json(
+          { error: 'Bu e-posta adresi başka bir hesap tarafından kullanılıyor.' },
+          { status: 409 }
+        );
+      }
+      emailChanged = true;
+    }
+
     // Şifre güncelleme / ilk yerel şifre belirleme (Google OAuth hesapları dahil)
-    const isOAuthUnset = fullUser.password.startsWith(OAUTH_UNSET_PREFIX);
+    const parsedPw = parseStoredPassword(fullUser.password);
+    const isOAuthUnset = parsedPw.isOAuthUnset;
     let hashedNewPassword: string | undefined;
     if (newPassword) {
       const ip = getClientIp(request);
@@ -228,7 +253,7 @@ export async function PATCH(request: Request) {
 
         const validPassword = await bcrypt.compare(
           String(currentPassword),
-          fullUser.password
+          parsedPw.bcryptHash
         );
         if (!validPassword) {
           const fail = recordFailedLogin(pwAttemptKey);
@@ -250,28 +275,14 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: pwCheck.error }, { status: 400 });
       }
 
-      hashedNewPassword = await bcrypt.hash(String(newPassword), 10);
-    }
-
-    // E-posta güncelleme isteği varsa format ve benzersizlik kontrolü yap
-    let cleanEmail = fullUser.email;
-    if (email && email.trim().toLowerCase() !== fullUser.email) {
-      cleanEmail = email.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        return NextResponse.json(
-          { error: 'Lütfen geçerli bir e-posta adresi girin.' },
-          { status: 400 }
-        );
-      }
-      const emailExists = await prisma.user.findUnique({
-        where: { email: cleanEmail },
-      });
-      if (emailExists) {
-        return NextResponse.json(
-          { error: 'Bu e-posta adresi başka bir hesap tarafından kullanılıyor.' },
-          { status: 409 }
-        );
-      }
+      const rawBcrypt = await bcrypt.hash(String(newPassword), 10);
+      hashedNewPassword =
+        parsedPw.isEmailVerified && !emailChanged
+          ? `${VERIFIED_PWD_PREFIX}${rawBcrypt}`
+          : rawBcrypt;
+    } else if (emailChanged && parsedPw.isEmailVerified && !isOAuthUnset) {
+      // Kullanıcı doğrulanmamış yeni bir e-posta adresine geçtiyse yeni adres doğrulanana kadar VERIFIED_PWD işaretini kaldır
+      hashedNewPassword = parsedPw.bcryptHash;
     }
 
     const updated = await prisma.user.update({
@@ -404,8 +415,8 @@ export async function DELETE(request: Request) {
       }
     }
 
-    const isOAuthUnset = fullUser.password.startsWith(OAUTH_UNSET_PREFIX);
-    if (!isOAuthUnset) {
+    const parsedDelPw = parseStoredPassword(fullUser.password);
+    if (!parsedDelPw.isOAuthUnset) {
       if (!currentPassword) {
         return NextResponse.json(
           {
@@ -430,7 +441,7 @@ export async function DELETE(request: Request) {
 
       const valid = await bcrypt.compare(
         String(currentPassword),
-        fullUser.password
+        parsedDelPw.bcryptHash
       );
       if (!valid) {
         const fail = recordFailedLogin(delAttemptKey);

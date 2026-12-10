@@ -1,15 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { cookies } from 'next/headers';
 import {
   signToken,
   COOKIE_NAME,
   OAUTH_STATE_COOKIE,
   OAUTH_NEXT_COOKIE,
-  findOrCreateGoogleUser,
+  claimOrCreateGoogleUser,
   getPasswordVersion,
   resolveAppOrigin,
   sanitizeNextPath,
 } from '@/lib/auth';
+import { createNotification } from '@/lib/notifications';
 
 export async function GET(request: Request) {
   const origin = resolveAppOrigin(request);
@@ -70,14 +71,33 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}/giris?error=google_profil_hatasi`);
     }
 
-    // 3. Veritabanında kullanıcıyı bul veya oluştur
-    const user = await findOrCreateGoogleUser(
+    // 3. Veritabanında kullanıcıyı bul, doğrulanmamış yerel şifre varsa düşür veya yeni hesap oluştur
+    const { user, revokedUnverifiedPassword } = await claimOrCreateGoogleUser(
       profile.email,
       profile.name || profile.given_name || profile.email.split('@')[0]
     );
 
     if (user.role === 'BANNED') {
       return NextResponse.redirect(`${origin}/giris?error=hesap_askiya_alindi`);
+    }
+
+    if (revokedUnverifiedPassword) {
+      after(async () => {
+        try {
+          await createNotification({
+            userId: user.id,
+            type: 'SOLUTION',
+            actorUsername: user.username,
+            actorDisplayName: 'Güvenlik Sistemi',
+            actorAvatarColor: '#10B981',
+            message:
+              'Google ile e-posta sahipliğiniz doğrulandı ve doğrulanmamış eski yerel şifre güvenlik amacıyla sıfırlandı. İsterseniz profilinizden yeni şifre belirleyebilirsiniz.',
+            link: `/kullanici/${user.username}`,
+          });
+        } catch {
+          // Bildirim hatası giriş akışını engellemez
+        }
+      });
     }
 
     const jwt = await signToken({

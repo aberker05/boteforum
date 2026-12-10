@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import {
@@ -103,8 +104,11 @@ export default async function TechNewsDetailPage({ params }: NewsDetailProps) {
   if (!isPrefetchRequest(reqHeaders)) {
     const viewerKey = user ? `u:${user.id}` : `ip:${getClientIpFromHeaders(reqHeaders)}`;
     if (shouldCountView(`news:${item.id}:${viewerKey}`)) {
-      incrementTechNewsViews(item.id);
+      const newsIdForView = item.id;
       displayedViews += 1;
+      after(async () => {
+        await incrementTechNewsViews(newsIdForView);
+      });
     }
   }
   const relatedNews = allNews.filter((n) => n.id !== item.id).slice(0, 3);
