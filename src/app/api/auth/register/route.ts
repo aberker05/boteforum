@@ -4,12 +4,12 @@ import { prisma } from '@/lib/prisma';
 import { signToken, getPasswordVersion, isReservedUsername, COOKIE_NAME } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
 import {
-  checkRateLimit,
   getClientIp,
   validateContentLength,
   validatePasswordStrength,
   verifyRequestOrigin,
 } from '@/lib/security';
+import { checkDistributedRateLimit } from '@/lib/distributedRateLimit';
 
 const AVATAR_COLORS = [
   '#6366f1', '#ec4899', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#14b8a6', '#f43f5e'
@@ -22,7 +22,11 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const rate = checkRateLimit(`register:${ip}`, 5, 10 * 60 * 1000);
+    const rate = await checkDistributedRateLimit(
+      `register:${ip}`,
+      5,
+      10 * 60 * 1000
+    );
     if (!rate.allowed) {
       return NextResponse.json(
         { error: `Çok fazla kayıt denemesi. Lütfen ${rate.retryAfterSeconds} saniye sonra tekrar deneyin.` },

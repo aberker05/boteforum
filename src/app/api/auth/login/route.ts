@@ -8,13 +8,15 @@ import {
   COOKIE_NAME,
 } from '@/lib/auth';
 import {
-  checkLoginRateLimit,
-  recordFailedLogin,
-  clearLoginAttempts,
-  checkRateLimit,
   getClientIp,
   verifyRequestOrigin,
 } from '@/lib/security';
+import {
+  checkDistributedRateLimit,
+  checkDistributedLoginLock,
+  recordDistributedFailedLogin,
+  clearDistributedLoginAttempts,
+} from '@/lib/distributedRateLimit';
 
 export async function POST(request: Request) {
   try {
@@ -26,7 +28,11 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const ipRate = checkRateLimit(`login_ip:${ip}`, 15, 10 * 60 * 1000);
+    const ipRate = await checkDistributedRateLimit(
+      `login_ip:${ip}`,
+      15,
+      10 * 60 * 1000
+    );
     if (!ipRate.allowed) {
       return NextResponse.json(
         {
@@ -48,7 +54,7 @@ export async function POST(request: Request) {
 
     const normalizedIdentifier = String(identifier).trim().toLowerCase();
 
-    const rateCheck = checkLoginRateLimit(normalizedIdentifier);
+    const rateCheck = await checkDistributedLoginLock(normalizedIdentifier);
     if (!rateCheck.allowed) {
       const minutes = Math.ceil((rateCheck.retryAfterSeconds || 60) / 60);
       return NextResponse.json(
@@ -69,7 +75,7 @@ export async function POST(request: Request) {
     });
 
     if (!user) {
-      const fail = recordFailedLogin(normalizedIdentifier);
+      const fail = await recordDistributedFailedLogin(normalizedIdentifier);
       return NextResponse.json(
         {
           error: fail.locked
@@ -84,7 +90,7 @@ export async function POST(request: Request) {
     const rawMatch = await bcrypt.compare(String(password), parsedPw.bcryptHash);
     const valid = !parsedPw.isOAuthUnset && rawMatch;
     if (!valid) {
-      const fail = recordFailedLogin(normalizedIdentifier);
+      const fail = await recordDistributedFailedLogin(normalizedIdentifier);
       return NextResponse.json(
         {
           error: fail.locked
@@ -105,7 +111,7 @@ export async function POST(request: Request) {
       );
     }
 
-    clearLoginAttempts(normalizedIdentifier);
+    await clearDistributedLoginAttempts(normalizedIdentifier);
 
     const token = await signToken({
       userId: user.id,

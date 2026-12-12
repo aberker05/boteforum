@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -17,6 +17,8 @@ import {
   ArrowUpDown,
   Link2,
   Check,
+  Loader2,
+  ChevronDown,
 } from 'lucide-react';
 import { VoteButtons } from './VoteButtons';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -51,6 +53,9 @@ interface CommentSectionProps {
   threadAuthorId: string;
   isLocked: boolean;
   comments: CommentItem[];
+  totalCommentsCount?: number;
+  totalRootCommentsCount?: number;
+  initialHasMore?: boolean;
   currentUser: {
     id: string;
     username: string;
@@ -243,9 +248,23 @@ export function CommentSection({
   threadAuthorId,
   isLocked,
   comments: initialComments,
+  totalCommentsCount,
+  totalRootCommentsCount,
+  initialHasMore = false,
   currentUser,
 }: CommentSectionProps) {
   const [commentList, setCommentList] = useState<CommentItem[]>(initialComments);
+  const [totalCount, setTotalCount] = useState<number>(
+    totalCommentsCount ?? initialComments.length
+  );
+  const [totalRootCount, setTotalRootCount] = useState<number>(
+    totalRootCommentsCount ?? initialComments.filter((c) => !c.parentId).length
+  );
+  const [hasMore, setHasMore] = useState<boolean>(initialHasMore);
+  const [loadedRootOffset, setLoadedRootOffset] = useState<number>(
+    initialComments.filter((c) => !c.parentId).length
+  );
+  const [loadingMore, setLoadingMore] = useState(false);
   const [commentSort, setCommentSort] = useState<'best' | 'oldest' | 'newest'>('best');
   const [quotePayload, setQuotePayload] = useState<{ text: string; seq: number } | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
@@ -256,23 +275,135 @@ export function CommentSection({
   const [actionError, setActionError] = useState('');
   const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const fetchedTargetsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setCommentList(initialComments);
-  }, [initialComments]);
+    setTotalCount(totalCommentsCount ?? initialComments.length);
+    const initialRoots = initialComments.filter((c) => !c.parentId).length;
+    setTotalRootCount(totalRootCommentsCount ?? initialRoots);
+    setLoadedRootOffset(initialRoots);
+    setHasMore(initialHasMore);
+  }, [initialComments, totalCommentsCount, totalRootCommentsCount, initialHasMore]);
+
+  const mergeUniqueComments = (
+    prev: CommentItem[],
+    incoming: CommentItem[]
+  ): CommentItem[] => {
+    const map = new Map<string, CommentItem>();
+    for (const item of prev) map.set(item.id, item);
+    for (const item of incoming) map.set(item.id, item);
+    return Array.from(map.values());
+  };
 
   useEffect(() => {
-    const syncHashHighlight = () => {
+    const syncHashHighlight = async () => {
       if (typeof window === 'undefined') return;
       const hash = window.location.hash || '';
-      if (hash.startsWith('#yorum-')) {
-        setHighlightedId(hash.slice('#yorum-'.length));
+      if (!hash.startsWith('#yorum-')) return;
+      const targetId = hash.slice('#yorum-'.length);
+      if (!targetId) return;
+      setHighlightedId(targetId);
+
+      if (
+        commentList.some((c) => c.id === targetId) ||
+        fetchedTargetsRef.current.has(targetId)
+      ) {
+        return;
+      }
+      fetchedTargetsRef.current.add(targetId);
+
+      // Derin bağlantıyla hedef alınan yorum sonraki sayfalardaysa sunucudan anında getir
+      try {
+        const res = await fetch(
+          `/api/comments?threadId=${encodeURIComponent(threadId)}&targetCommentId=${encodeURIComponent(targetId)}`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.comments) && data.comments.length > 0) {
+          setCommentList((prev) => mergeUniqueComments(prev, data.comments));
+          setTimeout(() => {
+            document
+              .getElementById(`yorum-${targetId}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
+      } catch {
+        // yoksay
       }
     };
-    syncHashHighlight();
-    window.addEventListener('hashchange', syncHashHighlight);
-    return () => window.removeEventListener('hashchange', syncHashHighlight);
-  }, []);
+    void syncHashHighlight();
+    const onHashChange = () => {
+      void syncHashHighlight();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [threadId, commentList]);
+
+  const handleSortChange = async (nextSort: 'best' | 'oldest' | 'newest') => {
+    setCommentSort(nextSort);
+    if (!hasMore && totalRootCount <= loadedRootOffset) {
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const res = await fetch(
+        `/api/comments?threadId=${encodeURIComponent(threadId)}&skip=0&take=30&sort=${nextSort}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.comments)) {
+          const fetchedRoots = data.comments.filter(
+            (c: CommentItem) => !c.parentId
+          ).length;
+          setCommentList(data.comments);
+          setLoadedRootOffset(fetchedRoots);
+          if (typeof data.totalRootComments === 'number') {
+            setTotalRootCount(data.totalRootComments);
+          }
+          if (typeof data.totalComments === 'number') {
+            setTotalCount(data.totalComments);
+          }
+          setHasMore(Boolean(data.hasMore));
+        }
+      }
+    } catch {
+      // sıralama ağ hatasında mevcut yüklü yorumlar istemcide sıralanmaya devam eder
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const handleLoadMoreComments = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(
+        `/api/comments?threadId=${encodeURIComponent(threadId)}&skip=${loadedRootOffset}&take=30&sort=${commentSort}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.comments)) {
+          const fetchedRoots = data.comments.filter(
+            (c: CommentItem) => !c.parentId
+          ).length;
+          setCommentList((prev) => mergeUniqueComments(prev, data.comments));
+          setLoadedRootOffset((prev) => prev + fetchedRoots);
+          if (typeof data.totalRootComments === 'number') {
+            setTotalRootCount(data.totalRootComments);
+          }
+          if (typeof data.totalComments === 'number') {
+            setTotalCount(data.totalComments);
+          }
+          setHasMore(Boolean(data.hasMore));
+        }
+      }
+    } catch {
+      setActionError('Daha fazla yanıt yüklenirken bir bağlantı hatası oluştu.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleCopyCommentLink = async (commentId: string) => {
     if (typeof window === 'undefined') return;
@@ -310,7 +441,12 @@ export function CommentSection({
     commentList.filter((c) => c.parentId === parentId);
 
   const handleCommentCreated = (created: CommentItem) => {
-    setCommentList((prev) => [...prev, created]);
+    setCommentList((prev) => mergeUniqueComments(prev, [created]));
+    setTotalCount((prev) => prev + 1);
+    if (!created.parentId) {
+      setTotalRootCount((prev) => prev + 1);
+      setLoadedRootOffset((prev) => prev + 1);
+    }
   };
 
   const handleQuoteComment = (comment: CommentItem) => {
@@ -363,7 +499,8 @@ export function CommentSection({
       } else if (data.comment) {
         setReplyContent('');
         setReplyingTo(null);
-        setCommentList((prev) => [...prev, data.comment]);
+        setCommentList((prev) => mergeUniqueComments(prev, [data.comment]));
+        setTotalCount((prev) => prev + 1);
       }
     } catch {
       setActionError('Bir bağlantı hatası oluştu.');
@@ -392,10 +529,21 @@ export function CommentSection({
 
   const handleDeleteComment = async (commentId: string) => {
     if (!confirm('Bu yorumu silmek istediğinize emin misiniz?')) return;
+    const removedCount = commentList.filter(
+      (c) => c.id === commentId || c.parentId === commentId
+    ).length;
+    const isRootDeleted = commentList.some(
+      (c) => c.id === commentId && !c.parentId
+    );
     // Anında listeden kaldır
     setCommentList((prev) =>
       prev.filter((c) => c.id !== commentId && c.parentId !== commentId)
     );
+    setTotalCount((prev) => Math.max(0, prev - Math.max(1, removedCount)));
+    if (isRootDeleted) {
+      setTotalRootCount((prev) => Math.max(0, prev - 1));
+      setLoadedRootOffset((prev) => Math.max(0, prev - 1));
+    }
     await fetch(`/api/comments?id=${commentId}`, { method: 'DELETE' });
   };
 
@@ -786,7 +934,7 @@ export function CommentSection({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#15181E] px-4 py-3 rounded-md border border-[#232730]">
         <h3 className="text-base font-bold text-[#E6EDF3] flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-[#10B981]" />
-          Tartışma Yanıtları ({commentList.length})
+          Tartışma Yanıtları ({totalCount})
         </h3>
 
         {rootComments.length > 1 && (
@@ -794,8 +942,9 @@ export function CommentSection({
             <ArrowUpDown className="w-3.5 h-3.5 text-[#8B949E] mr-1 hidden sm:inline" />
             <button
               type="button"
-              onClick={() => setCommentSort('best')}
-              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer ${
+              onClick={() => handleSortChange('best')}
+              disabled={loadingMore}
+              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
                 commentSort === 'best'
                   ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
                   : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]'
@@ -805,8 +954,9 @@ export function CommentSection({
             </button>
             <button
               type="button"
-              onClick={() => setCommentSort('oldest')}
-              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer ${
+              onClick={() => handleSortChange('oldest')}
+              disabled={loadingMore}
+              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
                 commentSort === 'oldest'
                   ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
                   : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]'
@@ -816,8 +966,9 @@ export function CommentSection({
             </button>
             <button
               type="button"
-              onClick={() => setCommentSort('newest')}
-              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer ${
+              onClick={() => handleSortChange('newest')}
+              disabled={loadingMore}
+              className={`px-2.5 py-1 rounded-md font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
                 commentSort === 'newest'
                   ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#10B981]'
                   : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3]'
@@ -838,6 +989,31 @@ export function CommentSection({
         <div className="space-y-3.5">
           {rootComments.map((comment, idx) =>
             renderCommentCard(comment, false, idx + 2)
+          )}
+
+          {hasMore && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={handleLoadMoreComments}
+                disabled={loadingMore}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md border border-[#232730] bg-[#15181E] hover:border-[#10B981]/60 text-xs font-mono font-semibold text-[#E6EDF3] hover:text-[#10B981] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#10B981]" />
+                    Yanıtlar yükleniyor...
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#10B981]" />
+                    Daha Fazla Yanıt Yükle (
+                    {Math.max(1, totalRootCount - rootComments.length)} ana yanıt
+                    kaldı)
+                  </>
+                )}
+              </button>
+            </div>
           )}
         </div>
       )}

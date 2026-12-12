@@ -24,7 +24,8 @@ export type RlsProtectedTable =
   | 'ContentReport'
   | 'PasswordReset'
   | 'SiteSettings'
-  | 'SupportTicket';
+  | 'SupportTicket'
+  | 'RateLimitBucket';
 
 export function isPostgresDatabase(): boolean {
   const url = (process.env.DATABASE_URL || '').trim().toLowerCase();
@@ -47,6 +48,7 @@ export async function enablePostgresRls(table: RlsProtectedTable): Promise<void>
       prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_thread_category_updated" ON "Thread"("categoryId", "updatedAt" DESC)`.catch(() => {}),
       prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_comment_thread_accepted" ON "Comment"("threadId", "isAccepted" DESC, "createdAt" ASC)`.catch(() => {}),
       prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_comment_author_accepted" ON "Comment"("authorId", "isAccepted")`.catch(() => {}),
+      prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_comment_parent" ON "Comment"("parentId")`.catch(() => {}),
       prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_user_role_reputation" ON "User"("role", "reputation" DESC)`.catch(() => {}),
     ]);
   }
@@ -70,18 +72,26 @@ export async function enablePostgresRls(table: RlsProtectedTable): Promise<void>
     case 'Notification':
       await prisma.$executeRaw`ALTER TABLE "Notification" ENABLE ROW LEVEL SECURITY`.catch(() => {});
       await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_notification_link" ON "Notification"("link")`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_notification_user_created" ON "Notification"("userId", "createdAt" DESC)`.catch(() => {});
       break;
     case 'ContentReport':
       await prisma.$executeRaw`ALTER TABLE "ContentReport" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_content_report_status_created" ON "ContentReport"("status", "createdAt" DESC)`.catch(() => {});
       break;
     case 'PasswordReset':
       await prisma.$executeRaw`ALTER TABLE "PasswordReset" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_password_reset_email_created" ON "PasswordReset"("email", "createdAt" DESC)`.catch(() => {});
       break;
     case 'SiteSettings':
       await prisma.$executeRaw`ALTER TABLE "SiteSettings" ENABLE ROW LEVEL SECURITY`.catch(() => {});
       break;
     case 'SupportTicket':
       await prisma.$executeRaw`ALTER TABLE "SupportTicket" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_support_ticket_user_created" ON "SupportTicket"("userId", "createdAt" DESC)`.catch(() => {});
+      break;
+    case 'RateLimitBucket':
+      await prisma.$executeRaw`ALTER TABLE "RateLimitBucket" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_rate_limit_reset" ON "RateLimitBucket"("resetAt")`.catch(() => {});
       break;
   }
 }

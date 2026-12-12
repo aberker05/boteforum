@@ -15,17 +15,20 @@ import { invalidateHomeCache } from '@/lib/homeCache';
 import { invalidateTechNewsCache } from '@/lib/techNews';
 import { ensureNotificationTable } from '@/lib/notifications';
 import { checkContentModeration } from '@/lib/moderation';
+import { isTrustedSupabaseStorageUrl } from '@/lib/storage';
 import {
   checkActionCooldown,
-  checkLoginRateLimit,
-  recordFailedLogin,
-  clearLoginAttempts,
-  checkRateLimit,
   getClientIp,
   validateContentLength,
   validatePasswordStrength,
   verifyRequestOrigin,
 } from '@/lib/security';
+import {
+  checkDistributedRateLimit,
+  checkDistributedLoginLock,
+  recordDistributedFailedLogin,
+  clearDistributedLoginAttempts,
+} from '@/lib/distributedRateLimit';
 
 const SAFE_AVATAR_DATA_IMAGE_REGEX =
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i;
@@ -38,6 +41,7 @@ function isSafeAvatarImageUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.length > 150000) return false;
   if (SAFE_AVATAR_DATA_IMAGE_REGEX.test(trimmed)) return true;
+  if (isTrustedSupabaseStorageUrl(trimmed)) return true;
   try {
     const parsed = new URL(trimmed);
     return (
@@ -221,7 +225,11 @@ export async function PATCH(request: Request) {
     let hashedNewPassword: string | undefined;
     if (newPassword) {
       const ip = getClientIp(request);
-      const ipRate = checkRateLimit(`profile_pw_ip:${ip}`, 15, 10 * 60 * 1000);
+      const ipRate = await checkDistributedRateLimit(
+        `profile_pw_ip:${ip}`,
+        15,
+        10 * 60 * 1000
+      );
       if (!ipRate.allowed) {
         return NextResponse.json(
           {
@@ -240,7 +248,7 @@ export async function PATCH(request: Request) {
         }
 
         const pwAttemptKey = `profile_pw:${user.id}`;
-        const pwRateCheck = checkLoginRateLimit(pwAttemptKey);
+        const pwRateCheck = await checkDistributedLoginLock(pwAttemptKey);
         if (!pwRateCheck.allowed) {
           const minutes = Math.ceil((pwRateCheck.retryAfterSeconds || 60) / 60);
           return NextResponse.json(
@@ -256,7 +264,7 @@ export async function PATCH(request: Request) {
           parsedPw.bcryptHash
         );
         if (!validPassword) {
-          const fail = recordFailedLogin(pwAttemptKey);
+          const fail = await recordDistributedFailedLogin(pwAttemptKey);
           return NextResponse.json(
             {
               error: fail.locked
@@ -267,7 +275,7 @@ export async function PATCH(request: Request) {
           );
         }
 
-        clearLoginAttempts(pwAttemptKey);
+        await clearDistributedLoginAttempts(pwAttemptKey);
       }
 
       const pwCheck = validatePasswordStrength(String(newPassword));
@@ -365,7 +373,11 @@ export async function DELETE(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const ipRate = checkRateLimit(`profile_del_ip:${ip}`, 10, 10 * 60 * 1000);
+    const ipRate = await checkDistributedRateLimit(
+      `profile_del_ip:${ip}`,
+      10,
+      10 * 60 * 1000
+    );
     if (!ipRate.allowed) {
       return NextResponse.json(
         {
@@ -428,7 +440,7 @@ export async function DELETE(request: Request) {
       }
 
       const delAttemptKey = `profile_del_pw:${user.id}`;
-      const rateCheck = checkLoginRateLimit(delAttemptKey);
+      const rateCheck = await checkDistributedLoginLock(delAttemptKey);
       if (!rateCheck.allowed) {
         const minutes = Math.ceil((rateCheck.retryAfterSeconds || 60) / 60);
         return NextResponse.json(
@@ -444,7 +456,7 @@ export async function DELETE(request: Request) {
         parsedDelPw.bcryptHash
       );
       if (!valid) {
-        const fail = recordFailedLogin(delAttemptKey);
+        const fail = await recordDistributedFailedLogin(delAttemptKey);
         return NextResponse.json(
           {
             error: fail.locked
@@ -454,7 +466,7 @@ export async function DELETE(request: Request) {
           { status: 400 }
         );
       }
-      clearLoginAttempts(delAttemptKey);
+      await clearDistributedLoginAttempts(delAttemptKey);
     }
 
     // İlişkili tüm yan tablo verilerini ve ana kullanıcı kaydını (Cascade) kalıcı olarak sil

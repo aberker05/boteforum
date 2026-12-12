@@ -192,13 +192,24 @@ CREATE INDEX IF NOT EXISTS "idx_thread_updated" ON "Thread"("updatedAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_comment_thread" ON "Comment"("threadId");
 CREATE INDEX IF NOT EXISTS "idx_comment_thread_accepted" ON "Comment"("threadId", "isAccepted" DESC, "createdAt" ASC);
 CREATE INDEX IF NOT EXISTS "idx_comment_author" ON "Comment"("authorId", "isAccepted");
+CREATE INDEX IF NOT EXISTS "idx_comment_parent" ON "Comment"("parentId");
 CREATE INDEX IF NOT EXISTS "idx_user_role_reputation" ON "User"("role", "reputation" DESC);
 CREATE INDEX IF NOT EXISTS "idx_vote_thread" ON "Vote"("threadId");
 CREATE INDEX IF NOT EXISTS "idx_vote_comment" ON "Vote"("commentId");
 CREATE INDEX IF NOT EXISTS "idx_bookmark_user" ON "Bookmark"("userId", "createdAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_notification_user" ON "Notification"("userId", "isRead");
+CREATE INDEX IF NOT EXISTS "idx_notification_user_created" ON "Notification"("userId", "createdAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_notification_link" ON "Notification"("link");
 CREATE INDEX IF NOT EXISTS "idx_technews_comment_news" ON "TechNewsComment"("newsId");
+CREATE INDEX IF NOT EXISTS "idx_technews_comment_author" ON "TechNewsComment"("authorId");
+CREATE INDEX IF NOT EXISTS "idx_technews_comment_parent" ON "TechNewsComment"("parentId");
+CREATE INDEX IF NOT EXISTS "idx_threadpoll_option_poll" ON "ThreadPollOption"("pollId", "orderIndex" ASC);
+CREATE INDEX IF NOT EXISTS "idx_threadpoll_vote_option" ON "ThreadPollVote"("optionId");
+CREATE INDEX IF NOT EXISTS "idx_threadpoll_vote_user" ON "ThreadPollVote"("userId");
+CREATE INDEX IF NOT EXISTS "idx_content_report_reporter" ON "ContentReport"("reporterId");
+CREATE INDEX IF NOT EXISTS "idx_content_report_status_created" ON "ContentReport"("status", "createdAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_password_reset_user" ON "PasswordReset"("userId");
+CREATE INDEX IF NOT EXISTS "idx_password_reset_email_created" ON "PasswordReset"("email", "createdAt" DESC);
 
 -- ============================================================================
 -- SUPABASE ROW LEVEL SECURITY (RLS) KORUMASI
@@ -234,6 +245,110 @@ CREATE TABLE IF NOT EXISTS "SupportTicket" (
   "createdAt" TEXT NOT NULL
 );
 ALTER TABLE "SupportTicket" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "idx_support_ticket_user_created" ON "SupportTicket"("userId", "createdAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_support_ticket_status_created" ON "SupportTicket"("status", "createdAt" DESC);
+
+-- Dağıtık (çoklu serverless örneği uyumlu) hız sınırı ve brute-force kilit tablosu
+CREATE TABLE IF NOT EXISTS "RateLimitBucket" (
+  "key" TEXT NOT NULL PRIMARY KEY,
+  "count" INTEGER NOT NULL DEFAULT 1,
+  "resetAt" BIGINT NOT NULL,
+  "lockedUntil" BIGINT
+);
+ALTER TABLE "RateLimitBucket" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "idx_rate_limit_reset" ON "RateLimitBucket"("resetAt");
+
+-- ============================================================================
+-- YARDIMCI TABLOLARDA VERİTABANI SEVİYESİ FOREIGN KEY & CASCADE BÜTÜNLÜĞÜ
+-- Mevcut canlı kurulumlarda olası yetim kayıtları güvenle temizleyip
+-- idempotent (tekrar çalıştırılabilir) ON DELETE CASCADE kısıtlarını uygular.
+-- ============================================================================
+DELETE FROM "TechNewsComment" WHERE "newsId" NOT IN (SELECT "id" FROM "TechNews") OR "authorId" NOT IN (SELECT "id" FROM "User");
+UPDATE "TechNewsComment" SET "parentId" = NULL WHERE "parentId" IS NOT NULL AND "parentId" NOT IN (SELECT "id" FROM "TechNewsComment");
+DELETE FROM "ThreadPoll" WHERE "threadId" NOT IN (SELECT "id" FROM "Thread");
+DELETE FROM "ThreadPollOption" WHERE "pollId" NOT IN (SELECT "id" FROM "ThreadPoll");
+DELETE FROM "ThreadPollVote" WHERE "pollId" NOT IN (SELECT "id" FROM "ThreadPoll") OR "optionId" NOT IN (SELECT "id" FROM "ThreadPollOption") OR "userId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "Notification" WHERE "userId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "ContentReport" WHERE "reporterId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "PasswordReset" WHERE "userId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "SupportTicket" WHERE "userId" NOT IN (SELECT "id" FROM "User");
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_technews_comment_news') THEN
+    ALTER TABLE "TechNewsComment" ADD CONSTRAINT "fk_technews_comment_news" FOREIGN KEY ("newsId") REFERENCES "TechNews"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_technews_comment_author') THEN
+    ALTER TABLE "TechNewsComment" ADD CONSTRAINT "fk_technews_comment_author" FOREIGN KEY ("authorId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_technews_comment_parent') THEN
+    ALTER TABLE "TechNewsComment" ADD CONSTRAINT "fk_technews_comment_parent" FOREIGN KEY ("parentId") REFERENCES "TechNewsComment"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_threadpoll_thread') THEN
+    ALTER TABLE "ThreadPoll" ADD CONSTRAINT "fk_threadpoll_thread" FOREIGN KEY ("threadId") REFERENCES "Thread"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_threadpoll_option_poll') THEN
+    ALTER TABLE "ThreadPollOption" ADD CONSTRAINT "fk_threadpoll_option_poll" FOREIGN KEY ("pollId") REFERENCES "ThreadPoll"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_threadpoll_vote_poll') THEN
+    ALTER TABLE "ThreadPollVote" ADD CONSTRAINT "fk_threadpoll_vote_poll" FOREIGN KEY ("pollId") REFERENCES "ThreadPoll"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_threadpoll_vote_option') THEN
+    ALTER TABLE "ThreadPollVote" ADD CONSTRAINT "fk_threadpoll_vote_option" FOREIGN KEY ("optionId") REFERENCES "ThreadPollOption"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_threadpoll_vote_user') THEN
+    ALTER TABLE "ThreadPollVote" ADD CONSTRAINT "fk_threadpoll_vote_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_notification_user') THEN
+    ALTER TABLE "Notification" ADD CONSTRAINT "fk_notification_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_content_report_reporter') THEN
+    ALTER TABLE "ContentReport" ADD CONSTRAINT "fk_content_report_reporter" FOREIGN KEY ("reporterId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_password_reset_user') THEN
+    ALTER TABLE "PasswordReset" ADD CONSTRAINT "fk_password_reset_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_support_ticket_user') THEN
+    ALTER TABLE "SupportTicket" ADD CONSTRAINT "fk_support_ticket_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+END $$;
+
+-- ============================================================================
+-- SUPABASE STORAGE: MEDYA BUCKET ('forum-media') & OKUMA POLİTİKASI
+-- Yazma işlemleri yalnızca sunucu tarafı /api/upload (service_role) üzerinden yapılır;
+-- istemcilere sadece 'forum-media' içindeki görselleri okuma (SELECT) izni verilir.
+-- ============================================================================
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'storage' AND table_name = 'buckets') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES (
+      'forum-media',
+      'forum-media',
+      true,
+      4194304,
+      ARRAY['image/webp', 'image/png', 'image/jpeg', 'image/gif']
+    )
+    ON CONFLICT (id) DO NOTHING;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'storage' AND table_name = 'objects') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'storage'
+        AND tablename = 'objects'
+        AND policyname = 'Public read forum-media'
+    ) THEN
+      CREATE POLICY "Public read forum-media"
+        ON storage.objects FOR SELECT
+        TO anon, authenticated
+        USING (bucket_id = 'forum-media');
+    END IF;
+  END IF;
+EXCEPTION
+  WHEN insufficient_privilege OR undefined_table THEN
+    NULL;
+END $$;
 
 -- Dışa açık Supabase PostgREST / Data API rollerinin (anon, authenticated)
 -- doğrudan tablo erişimini kapat (sunucu tarafı Prisma bağlantısı tam yetkili çalışmaya devam eder)

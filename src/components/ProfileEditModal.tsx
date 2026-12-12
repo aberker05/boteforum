@@ -87,7 +87,27 @@ export function ProfileEditModal({
     setUploadingPhoto(true);
     try {
       const compressed = await compressAvatarFile(file);
-      setAvatarImageUrl(compressed);
+      let finalAvatarUrl = compressed;
+      try {
+        const [header, b64] = compressed.split(',');
+        const mime = header.match(/data:([^;]+);base64/i)?.[1] || 'image/webp';
+        const bin = atob(b64 || '');
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const fd = new FormData();
+        fd.append('file', new Blob([bytes], { type: mime }), 'avatar.webp');
+        fd.append('scope', 'avatar');
+        const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+        if (upRes.ok) {
+          const upData = await upRes.json().catch(() => ({}));
+          if (upData?.storage === 'supabase' && typeof upData.url === 'string') {
+            finalAvatarUrl = upData.url;
+          }
+        }
+      } catch {
+        // Bulut yükleme kullanılamıyorsa sıkıştırılmış yerel görselle devam et
+      }
+      setAvatarImageUrl(finalAvatarUrl);
     } catch (err) {
       setError(
         err instanceof Error

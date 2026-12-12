@@ -89,6 +89,7 @@ model Comment {
 
   @@index([threadId, isAccepted, createdAt])
   @@index([authorId, isAccepted])
+  @@index([parentId])
 }
 
 model Vote {
@@ -149,6 +150,10 @@ model TechNewsComment {
   content   String
   parentId  String?
   createdAt String
+
+  @@index([newsId])
+  @@index([authorId])
+  @@index([parentId])
 }
 
 model ThreadPoll {
@@ -163,6 +168,8 @@ model ThreadPollOption {
   pollId     String
   text       String
   orderIndex Int    @default(0)
+
+  @@index([pollId, orderIndex])
 }
 
 model ThreadPollVote {
@@ -173,6 +180,8 @@ model ThreadPollVote {
   createdAt String
 
   @@unique([pollId, userId])
+  @@index([optionId])
+  @@index([userId])
 }
 
 model Notification {
@@ -188,6 +197,7 @@ model Notification {
   createdAt        String
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
   @@index([link])
 }
 
@@ -202,6 +212,9 @@ model ContentReport {
   details       String @default("")
   status        String @default("PENDING")
   createdAt     String
+
+  @@index([reporterId])
+  @@index([status, createdAt])
 }
 
 model PasswordReset {
@@ -212,6 +225,9 @@ model PasswordReset {
   attempts  Int    @default(0)
   expiresAt String
   createdAt String
+
+  @@index([userId])
+  @@index([email, createdAt])
 }
 
 model SupportTicket {
@@ -225,6 +241,18 @@ model SupportTicket {
   adminReply String @default("")
   repliedAt  String @default("")
   createdAt  String
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model RateLimitBucket {
+  key         String  @id
+  count       Int     @default(1)
+  resetAt     BigInt
+  lockedUntil BigInt?
+
+  @@index([resetAt])
 }
 
 model SiteSettings {

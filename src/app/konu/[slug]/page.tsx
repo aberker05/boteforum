@@ -44,6 +44,8 @@ interface ThreadDetailProps {
   params: Promise<{ slug: string }>;
 }
 
+const INITIAL_ROOT_COMMENTS_LIMIT = 30;
+
 const getThreadBySlug = cache(async function getThreadBySlugImpl(slug: string) {
   return prisma.thread.findUnique({
     where: { slug },
@@ -71,8 +73,19 @@ const getThreadBySlug = cache(async function getThreadBySlugImpl(slug: string) {
           userId: true,
         },
       },
+      _count: {
+        select: {
+          comments: true,
+        },
+      },
       comments: {
-        orderBy: [{ isAccepted: 'desc' }, { createdAt: 'asc' }],
+        where: { parentId: null },
+        orderBy: [
+          { isAccepted: 'desc' },
+          { votes: { _count: 'desc' } },
+          { createdAt: 'asc' },
+        ],
+        take: INITIAL_ROOT_COMMENTS_LIMIT,
         include: {
           author: {
             select: {
@@ -190,7 +203,14 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     }
   }
 
-  const [threadPoll, relatedThreads] = await Promise.all([
+  const initialRootIds = thread.comments.map((c) => c.id);
+  const [
+    threadPoll,
+    relatedThreads,
+    initialReplies,
+    totalRootComments,
+    latestCommentRow,
+  ] = await Promise.all([
     getPollByThreadId(thread.id, user?.id),
     prisma.thread.findMany({
       where: {
@@ -211,7 +231,46 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
         },
       },
     }),
+    initialRootIds.length > 0
+      ? prisma.comment.findMany({
+          where: {
+            threadId: thread.id,
+            parentId: { in: initialRootIds },
+          },
+          orderBy: { createdAt: 'asc' },
+          include: {
+            author: {
+              select: {
+                id: true,
+                username: true,
+                displayName: true,
+                avatarColor: true,
+                role: true,
+                reputation: true,
+              },
+            },
+            votes: {
+              select: {
+                userId: true,
+                value: true,
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+    prisma.comment.count({
+      where: { threadId: thread.id, parentId: null },
+    }),
+    prisma.comment.findFirst({
+      where: { threadId: thread.id },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    }),
   ]);
+
+  const loadedComments = [...thread.comments, ...initialReplies];
+  const totalCommentsCount = thread._count.comments;
+  const hasMoreComments = totalRootComments > thread.comments.length;
 
   const score = thread.votes.filter((v) => v.value === 1).length;
   const userVote =
@@ -230,7 +289,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     ? thread.tags.split(',').map((t) => t.trim()).filter(Boolean)
     : [];
 
-  const formattedComments = thread.comments.map((c) => ({
+  const formattedComments = loadedComments.map((c) => ({
     id: c.id,
     content: c.content,
     isAccepted: c.isAccepted,
@@ -245,10 +304,9 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     author: c.author,
   }));
 
-  const latestCommentMs = thread.comments.reduce(
-    (max, c) => Math.max(max, new Date(c.createdAt).getTime()),
-    0
-  );
+  const latestCommentMs = latestCommentRow
+    ? new Date(latestCommentRow.createdAt).getTime()
+    : 0;
   const isThreadEdited =
     new Date(thread.updatedAt).getTime() >
     Math.max(new Date(thread.createdAt).getTime(), latestCommentMs) + 3_000;
@@ -263,7 +321,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
   const acceptedComment = formattedComments.find((c) => c.isAccepted);
   const authorLevel = getUserLevelInfo(thread.author.reputation);
 
-  // Konudaki benzersiz katılımcılar (Konu sahibi + yorum yapanlar)
+  // Konudaki benzersiz katılımcılar (Konu sahibi + yüklü yorum yazarları)
   const participantMap = new Map<
     string,
     { username: string; displayName: string; avatarColor: string }
@@ -273,7 +331,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
     displayName: thread.author.displayName,
     avatarColor: thread.author.avatarColor,
   });
-  for (const c of thread.comments) {
+  for (const c of loadedComments) {
     if (!participantMap.has(c.author.id)) {
       participantMap.set(c.author.id, {
         username: c.author.username,
@@ -300,7 +358,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
       {
         '@type': 'InteractionCounter',
         interactionType: 'https://schema.org/CommentAction',
-        userInteractionCount: formattedComments.length,
+        userInteractionCount: totalCommentsCount,
       },
       {
         '@type': 'InteractionCounter',
@@ -585,6 +643,9 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
             threadAuthorId={thread.authorId}
             isLocked={thread.isLocked}
             comments={formattedComments}
+            totalCommentsCount={totalCommentsCount}
+            totalRootCommentsCount={totalRootComments}
+            initialHasMore={hasMoreComments}
             currentUser={user}
           />
         </div>
@@ -600,7 +661,7 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
             <div className="grid grid-cols-3 gap-2 text-center font-mono">
               <div className="p-2 rounded-md bg-[#0D0F12] border border-[#232730]">
                 <p className="text-base font-bold text-[#E6EDF3] tabular-nums">
-                  {formattedComments.length}
+                  {totalCommentsCount}
                 </p>
                 <p className="text-[10px] text-[#8B949E] uppercase">
                   YANIT

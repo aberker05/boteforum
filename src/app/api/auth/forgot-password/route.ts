@@ -6,14 +6,16 @@ import { invalidateUserCache, VERIFIED_PWD_PREFIX } from '@/lib/auth';
 import { getSiteSettings } from '@/lib/siteSettings';
 import { isEmailConfigured, sendPasswordResetEmail } from '@/lib/email';
 import {
-  checkLoginRateLimit,
-  recordFailedLogin,
-  clearLoginAttempts,
-  checkRateLimit,
   getClientIp,
   validatePasswordStrength,
   verifyRequestOrigin,
 } from '@/lib/security';
+import {
+  checkDistributedRateLimit,
+  checkDistributedLoginLock,
+  recordDistributedFailedLogin,
+  clearDistributedLoginAttempts,
+} from '@/lib/distributedRateLimit';
 
 function hashResetCode(code: string): string {
   return createHash('sha256').update(code.trim()).digest('hex');
@@ -65,7 +67,11 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const rate = checkRateLimit(`forgot_post:${ip}`, 5, 15 * 60 * 1000);
+    const rate = await checkDistributedRateLimit(
+      `forgot_post:${ip}`,
+      5,
+      15 * 60 * 1000
+    );
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -181,7 +187,11 @@ export async function PATCH(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const ipRate = checkRateLimit(`forgot_patch:${ip}`, 10, 15 * 60 * 1000);
+    const ipRate = await checkDistributedRateLimit(
+      `forgot_patch:${ip}`,
+      10,
+      15 * 60 * 1000
+    );
     if (!ipRate.allowed) {
       return NextResponse.json(
         {
@@ -207,7 +217,7 @@ export async function PATCH(request: Request) {
     const attemptKey = `reset_verify:${cleanEmail}`;
 
     // 6 haneli kodun kaba kuvvetle (Brute-Force) tahmin edilmesini engelle (5 hatalı denemede kod imha edilir)
-    const rateCheck = checkLoginRateLimit(attemptKey);
+    const rateCheck = await checkDistributedLoginLock(attemptKey);
     if (!rateCheck.allowed) {
       await prisma.$executeRaw`
         DELETE FROM "PasswordReset" WHERE "email" = ${cleanEmail}
@@ -249,7 +259,7 @@ export async function PATCH(request: Request) {
 
     const resetRecord = rows[0];
     if (!resetRecord) {
-      const fail = recordFailedLogin(attemptKey);
+      const fail = await recordDistributedFailedLogin(attemptKey);
       return NextResponse.json(
         {
           error: fail.locked
@@ -286,7 +296,7 @@ export async function PATCH(request: Request) {
 
     if (!isMatchingResetHash(resetRecord.code, hashedIncoming)) {
       const nextDbAttempts = currentDbAttempts + 1;
-      const fail = recordFailedLogin(attemptKey);
+      const fail = await recordDistributedFailedLogin(attemptKey);
       const shouldDestroy = nextDbAttempts >= 5 || fail.locked;
 
       if (shouldDestroy) {
@@ -310,7 +320,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    clearLoginAttempts(attemptKey);
+    await clearDistributedLoginAttempts(attemptKey);
 
     const hashedPassword = await bcrypt.hash(String(newPassword), 10);
 

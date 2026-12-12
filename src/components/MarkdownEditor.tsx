@@ -119,6 +119,57 @@ function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, b64] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:([^;]+);base64/i);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/webp';
+  const binary = atob(b64 || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+async function uploadImageOrFallback(
+  compressedDataUrl: string,
+  originalName: string
+): Promise<string> {
+  try {
+    const blob = dataUrlToBlob(compressedDataUrl);
+    const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'webp';
+    const formData = new FormData();
+    formData.append(
+      'file',
+      blob,
+      `${originalName.replace(/\.[^/.]+$/, '').slice(0, 32) || 'image'}.${ext}`
+    );
+    formData.append('scope', 'content');
+
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (res.status === 429 || res.status === 400) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Görsel yükleme sınırı aşıldı.');
+    }
+
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data?.storage === 'supabase' && typeof data.url === 'string' && data.url) {
+        return data.url;
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && /sınır|fazla|geçersiz|yalnızca/i.test(err.message)) {
+      throw err;
+    }
+  }
+  return compressedDataUrl;
+}
+
 interface MarkdownEditorProps {
   value: string;
   onChange: (value: string) => void;
@@ -437,7 +488,10 @@ export function MarkdownEditor({
       return;
     }
 
-    if (embeddedImageMatches.length >= MAX_EMBEDDED_IMAGES) {
+    if (
+      embeddedImageMatches.length >= MAX_EMBEDDED_IMAGES ||
+      attachedImages.length >= MAX_EMBEDDED_IMAGES
+    ) {
       setUploadError(`Bir içeriğe en fazla ${MAX_EMBEDDED_IMAGES} adet görsel ekleyebilirsiniz.`);
       return;
     }
@@ -445,12 +499,16 @@ export function MarkdownEditor({
     setUploadingImage(true);
     try {
       const compressedDataUrl = await compressImageToDataUrl(file);
+      const finalImageUrl = await uploadImageOrFallback(
+        compressedDataUrl,
+        file.name
+      );
       const cleanAlt =
         file.name
           .replace(/\.[^/.]+$/, '')
           .replace(/[\[\]()]/g, '')
           .slice(0, 40) || 'Ekran Görüntüsü';
-      const imageMarkdown = `\n![${cleanAlt}](${compressedDataUrl})\n`;
+      const imageMarkdown = `\n![${cleanAlt}](${finalImageUrl})\n`;
 
       const el = textareaRef.current;
       const start = el ? el.selectionStart : value.length;

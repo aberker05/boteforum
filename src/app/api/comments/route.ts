@@ -6,10 +6,163 @@ import { invalidateSearchCorpus } from '@/lib/searchIndexCache';
 import { checkContentModeration } from '@/lib/moderation';
 import {
   checkActionCooldown,
+  checkRateLimit,
+  getClientIp,
   validateMarkdownContent,
   verifyRequestOrigin,
 } from '@/lib/security';
 import { createNotification, extractMentions } from '@/lib/notifications';
+
+const COMMENT_AUTHOR_SELECT = {
+  id: true,
+  username: true,
+  displayName: true,
+  avatarColor: true,
+  role: true,
+  reputation: true,
+} as const;
+
+export async function GET(request: Request) {
+  try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`comments-get:${ip}`, 60, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Çok fazla istek yapıldı, lütfen kısa bir süre bekleyin.' },
+        { status: 429 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const threadId = (searchParams.get('threadId') || '').trim();
+    if (!threadId) {
+      return NextResponse.json({ error: 'Konu ID zorunludur.' }, { status: 400 });
+    }
+
+    const targetCommentId = (searchParams.get('targetCommentId') || '').trim();
+    const skip = Math.max(0, Number.parseInt(searchParams.get('skip') || '0', 10) || 0);
+    const take = Math.min(
+      50,
+      Math.max(1, Number.parseInt(searchParams.get('take') || '30', 10) || 30)
+    );
+    const sortParam = (searchParams.get('sort') || 'best').trim();
+    const sort: 'best' | 'oldest' | 'newest' =
+      sortParam === 'newest' || sortParam === 'oldest' ? sortParam : 'best';
+
+    const currentUser = await getCurrentUser();
+
+    const formatRow = (c: {
+      id: string;
+      content: string;
+      isAccepted: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+      parentId: string | null;
+      author: {
+        id: string;
+        username: string;
+        displayName: string;
+        avatarColor: string;
+        role: string;
+        reputation: number;
+      };
+      votes: Array<{ userId: string; value: number }>;
+    }) => ({
+      id: c.id,
+      content: c.content,
+      isAccepted: c.isAccepted,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+      parentId: c.parentId,
+      score: c.votes.filter((v) => v.value === 1).length,
+      userVote:
+        currentUser &&
+        c.votes.some((v) => v.userId === currentUser.id && v.value === 1)
+          ? 1
+          : 0,
+      author: c.author,
+    });
+
+    // Doğrudan #yorum-<id> bağlantısıyla gelindiyse ilgili kök yorumu ve alt yanıtlarını getir
+    if (targetCommentId) {
+      const target = await prisma.comment.findFirst({
+        where: { id: targetCommentId, threadId },
+        select: { id: true, parentId: true },
+      });
+      if (!target) {
+        return NextResponse.json({ comments: [], found: false });
+      }
+      const rootId = target.parentId || target.id;
+      const cluster = await prisma.comment.findMany({
+        where: {
+          threadId,
+          OR: [{ id: rootId }, { parentId: rootId }],
+        },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          author: { select: COMMENT_AUTHOR_SELECT },
+          votes: { select: { userId: true, value: true } },
+        },
+      });
+      return NextResponse.json({
+        comments: cluster.map(formatRow),
+        found: true,
+      });
+    }
+
+    const orderBy =
+      sort === 'newest'
+        ? [{ isAccepted: 'desc' as const }, { createdAt: 'desc' as const }]
+        : sort === 'oldest'
+        ? [{ isAccepted: 'desc' as const }, { createdAt: 'asc' as const }]
+        : [
+            { isAccepted: 'desc' as const },
+            { votes: { _count: 'desc' as const } },
+            { createdAt: 'asc' as const },
+          ];
+
+    const [totalRootComments, totalComments, rootComments] = await Promise.all([
+      prisma.comment.count({ where: { threadId, parentId: null } }),
+      prisma.comment.count({ where: { threadId } }),
+      prisma.comment.findMany({
+        where: { threadId, parentId: null },
+        orderBy,
+        skip,
+        take,
+        include: {
+          author: { select: COMMENT_AUTHOR_SELECT },
+          votes: { select: { userId: true, value: true } },
+        },
+      }),
+    ]);
+
+    const rootIds = rootComments.map((c) => c.id);
+    const replies =
+      rootIds.length > 0
+        ? await prisma.comment.findMany({
+            where: { threadId, parentId: { in: rootIds } },
+            orderBy: { createdAt: 'asc' },
+            include: {
+              author: { select: COMMENT_AUTHOR_SELECT },
+              votes: { select: { userId: true, value: true } },
+            },
+          })
+        : [];
+
+    return NextResponse.json({
+      comments: [...rootComments, ...replies].map(formatRow),
+      totalRootComments,
+      totalComments,
+      hasMore: skip + rootComments.length < totalRootComments,
+    });
+  } catch (error) {
+    console.error('Get comments error:', error);
+    return NextResponse.json(
+      { error: 'Yorumlar yüklenirken bir hata oluştu.' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function POST(request: Request) {
   try {
