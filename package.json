@@ -7,6 +7,9 @@
     "build": "node prisma/generate-smart.mjs && next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/register-ts.mjs --test tests/*.test.ts",
+    "prisma:validate": "node prisma/validate-all.mjs",
     "db:push": "prisma db push",
     "db:push:supabase": "prisma db push --schema=prisma/schema.supabase.prisma && prisma generate --schema=prisma/schema.supabase.prisma",
     "db:seed": "node prisma/seed.mjs"

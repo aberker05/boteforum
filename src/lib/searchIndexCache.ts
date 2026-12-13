@@ -9,7 +9,7 @@ export function stripMarkdownForSearch(raw: string): string {
   if (!raw) return '';
   return raw
     .replace(BASE64_MEDIA_REGEX, '')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1 [Görsel]')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1 [Görsel]')
     .replace(/\[🎬\s*Video:([^\]]*)\]\([^)]+\)/g, '$1 [Video]')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/```[a-zA-Z0-9_-]*\n?/g, ' ')
@@ -22,7 +22,7 @@ export function stripMarkdownForExcerpt(raw: string): string {
   if (!raw) return '';
   return raw
     .replace(BASE64_MEDIA_REGEX, '')
-    .replace(/!\[[^\]]*\]\([^)]+\)/g, '[Görsel]')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '[Görsel]')
     .replace(/\[🎬\s*Video:[^\]]*\]\([^)]+\)/g, '[Video]')
     .replace(/```[\s\S]*?```/g, '[Kod]')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')

@@ -4,93 +4,31 @@ import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
 import { getJwtSecretKey } from './jwtSecret';
+import {
+  COOKIE_NAME,
+  OAUTH_STATE_COOKIE,
+  OAUTH_NEXT_COOKIE,
+  OAUTH_UNSET_PREFIX,
+  VERIFIED_PWD_PREFIX,
+  parseStoredPassword,
+  isReservedUsername,
+  sanitizeNextPath,
+  getPasswordVersion,
+} from './authHelpers';
 
 const JWT_SECRET = getJwtSecretKey();
 
-export const COOKIE_NAME = 'novaforum_session';
-export const OAUTH_STATE_COOKIE = 'novaforum_oauth_state';
-export const OAUTH_NEXT_COOKIE = 'novaforum_oauth_next';
-export const OAUTH_UNSET_PREFIX = 'OAUTH_UNSET:';
-export const VERIFIED_PWD_PREFIX = 'VERIFIED_PWD:';
-
-export function parseStoredPassword(storedPassword: string): {
-  isOAuthUnset: boolean;
-  isEmailVerified: boolean;
-  bcryptHash: string;
-} {
-  if (storedPassword.startsWith(OAUTH_UNSET_PREFIX)) {
-    return {
-      isOAuthUnset: true,
-      isEmailVerified: true,
-      bcryptHash: storedPassword.slice(OAUTH_UNSET_PREFIX.length),
-    };
-  }
-  if (storedPassword.startsWith(VERIFIED_PWD_PREFIX)) {
-    return {
-      isOAuthUnset: false,
-      isEmailVerified: true,
-      bcryptHash: storedPassword.slice(VERIFIED_PWD_PREFIX.length),
-    };
-  }
-  return {
-    isOAuthUnset: false,
-    isEmailVerified: false,
-    bcryptHash: storedPassword,
-  };
-}
-
-const RESERVED_OAUTH_USERNAMES = new Set([
-  'admin',
-  'administrator',
-  'yonetici',
-  'moderator',
-  'mod',
-  'root',
-  'system',
-  'sistem',
-  'support',
-  'destek',
-  'boteforum',
-  'novaforum',
-  'official',
-  'resmi',
-  'security',
-  'guvenlik',
-  'help',
-  'api',
-  'uyeler',
-  'haberler',
-  'konu',
-  'kullanici',
-  'kurallar',
-  'gizlilik',
-  'giris',
-  'kayit',
-  'yeni_konu',
-  'sifremi_unuttum',
-  'null',
-  'undefined',
-]);
-
-export function isReservedUsername(username: string): boolean {
-  return RESERVED_OAUTH_USERNAMES.has(username.trim().toLowerCase());
-}
-
-export function sanitizeNextPath(raw?: string | null): string {
-  if (!raw || typeof raw !== 'string') return '/';
-  const trimmed = raw.trim();
-  if (
-    !trimmed.startsWith('/') ||
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('/\\') ||
-    trimmed.startsWith('/giris') ||
-    trimmed.startsWith('/kayit') ||
-    trimmed.startsWith('/api/')
-  ) {
-    return '/';
-  }
-  return trimmed;
-}
+export {
+  COOKIE_NAME,
+  OAUTH_STATE_COOKIE,
+  OAUTH_NEXT_COOKIE,
+  OAUTH_UNSET_PREFIX,
+  VERIFIED_PWD_PREFIX,
+  parseStoredPassword,
+  isReservedUsername,
+  sanitizeNextPath,
+  getPasswordVersion,
+};
 
 export function resolveAppOrigin(request: Request): string {
   const envOrigin = (
@@ -205,7 +143,7 @@ export async function claimOrCreateGoogleUser(
 
     const rawBaseUsername = sanitizeUsernameFromEmail(cleanEmail);
     const baseUsername =
-      !isFirstUser && RESERVED_OAUTH_USERNAMES.has(rawBaseUsername)
+      !isFirstUser && isReservedUsername(rawBaseUsername)
         ? `${rawBaseUsername}_uye`
         : rawBaseUsername;
     let finalUsername = baseUsername;
@@ -259,10 +197,6 @@ export interface SessionPayload {
   username: string;
   role: string;
   pwdVer?: string;
-}
-
-export function getPasswordVersion(hashedPassword: string): string {
-  return (hashedPassword || '').slice(-10);
 }
 
 export async function signToken(payload: SessionPayload): Promise<string> {
