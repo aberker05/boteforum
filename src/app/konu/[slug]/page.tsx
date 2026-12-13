@@ -32,6 +32,7 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { ThreadPollCard } from '@/components/ThreadPollCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { getPollByThreadId } from '@/lib/polls';
+import { getThreadSubscriptionState } from '@/lib/subscriptions';
 import { getSiteSettings, getSiteBaseUrl } from '@/lib/siteSettings';
 import { formatRelativeTime } from '@/lib/utils';
 import {
@@ -206,23 +207,35 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
   const initialRootIds = thread.comments.map((c) => c.id);
   const [
     threadPoll,
-    relatedThreads,
+    subscriptionState,
+    relatedCandidateThreads,
     initialReplies,
     totalRootComments,
     latestCommentRow,
   ] = await Promise.all([
     getPollByThreadId(thread.id, user?.id),
+    getThreadSubscriptionState(thread.id, user?.id),
     prisma.thread.findMany({
       where: {
-        categoryId: thread.categoryId,
         id: { not: thread.id },
+        OR: [
+          { categoryId: thread.categoryId },
+          ...thread.tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter((t) => t.length >= 2)
+            .slice(0, 3)
+            .map((tag) => ({ tags: { contains: tag } })),
+        ],
       },
       orderBy: { updatedAt: 'desc' },
-      take: 4,
+      take: 18,
       select: {
         id: true,
         title: true,
         slug: true,
+        tags: true,
+        categoryId: true,
         isSolved: true,
         views: true,
         createdAt: true,
@@ -288,6 +301,30 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
   const tagList = thread.tags
     ? thread.tags.split(',').map((t) => t.trim()).filter(Boolean)
     : [];
+
+  // Ortak etiket, aynı kategori ve çözülmüş önceliğine göre en ilgili 4 tartışmayı seç
+  const currentTagSet = new Set(tagList.map((t) => t.toLowerCase()));
+  const relatedThreads = [...relatedCandidateThreads]
+    .map((candidate) => {
+      const candTags = (candidate.tags || '')
+        .split(',')
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+      let overlap = 0;
+      for (const ct of candTags) {
+        if (currentTagSet.has(ct)) overlap += 1;
+      }
+      const sameCatBonus = candidate.categoryId === thread.categoryId ? 2 : 0;
+      const solvedBonus = candidate.isSolved ? 1.5 : 0;
+      const activityBonus = Math.min(2, candidate._count.comments * 0.2);
+      return {
+        candidate,
+        relevance: overlap * 4 + sameCatBonus + solvedBonus + activityBonus,
+      };
+    })
+    .sort((a, b) => b.relevance - a.relevance)
+    .slice(0, 4)
+    .map((x) => x.candidate);
 
   const formattedComments = loadedComments.map((c) => ({
     id: c.id,
@@ -557,7 +594,11 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
 
             {/* Varsa Konu İçi Anket */}
             {threadPoll && (
-              <ThreadPollCard initialPoll={threadPoll} isLoggedIn={!!user} />
+              <ThreadPollCard
+                initialPoll={threadPoll}
+                isLoggedIn={!!user}
+                canManagePoll={canSolveOrDelete}
+              />
             )}
 
             {/* Kabul Edilen Çözüm Özeti Kutusu (Varsa) */}
@@ -627,6 +668,8 @@ export default async function ThreadDetailPage({ params }: ThreadDetailProps) {
                 initialCategoryId={thread.categoryId}
                 categories={allCategories}
                 initialBookmarked={isBookmarked}
+                initialSubscribed={subscriptionState.subscribed}
+                initialSubscriberCount={subscriptionState.count}
                 isPinned={thread.isPinned}
                 isLocked={thread.isLocked}
                 isSolved={thread.isSolved}

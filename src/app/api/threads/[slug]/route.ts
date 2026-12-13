@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
@@ -12,6 +12,8 @@ import {
 import { ensurePollTables } from '@/lib/polls';
 import { ensureReportTable } from '@/lib/reports';
 import { deleteNotificationsByThreadSlug } from '@/lib/notifications';
+import { deleteSubscriptionsByThreadId } from '@/lib/subscriptions';
+import { recordModerationLog } from '@/lib/moderationLog';
 
 export async function PATCH(
   request: Request,
@@ -54,6 +56,16 @@ export async function PATCH(
         data: { isPinned: !thread.isPinned, updatedAt: thread.updatedAt },
       });
       invalidateHomeCache();
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'THREAD_PIN',
+          targetType: 'THREAD',
+          targetId: thread.id,
+          targetSummary: `${thread.title} (${updated.isPinned ? 'sabitlendi' : 'sabitleme kaldırıldı'})`,
+        });
+      });
       return NextResponse.json({ thread: updated });
     }
 
@@ -63,6 +75,16 @@ export async function PATCH(
         data: { isLocked: !thread.isLocked, updatedAt: thread.updatedAt },
       });
       invalidateHomeCache();
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'THREAD_LOCK',
+          targetType: 'THREAD',
+          targetId: thread.id,
+          targetSummary: `${thread.title} (${updated.isLocked ? 'kilitlendi' : 'kilidi açıldı'})`,
+        });
+      });
       return NextResponse.json({ thread: updated });
     }
 
@@ -231,6 +253,19 @@ export async function DELETE(
     await prisma.thread.delete({ where: { id: thread.id } });
     invalidateHomeCache();
 
+    if (isModerator && thread.authorId !== user.id) {
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'THREAD_DELETE',
+          targetType: 'THREAD',
+          targetId: thread.id,
+          targetSummary: thread.title,
+        });
+      });
+    }
+
     // İlişkili anket ve rapor kayıtlarını da temizle
     try {
       await ensurePollTables();
@@ -249,6 +284,7 @@ export async function DELETE(
       `;
 
       await deleteNotificationsByThreadSlug(thread.slug);
+      await deleteSubscriptionsByThreadId(thread.id);
     } catch {
       // Ek tablo temizleme hatası ana silme işlemini engellemez
     }

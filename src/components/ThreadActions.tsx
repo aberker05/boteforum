@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Bookmark,
+  Bell,
+  BellRing,
   Pin,
   Lock,
   CheckCircle2,
@@ -31,6 +33,8 @@ interface ThreadActionsProps {
   initialCategoryId?: string;
   categories?: ThreadCategoryOption[];
   initialBookmarked: boolean;
+  initialSubscribed?: boolean;
+  initialSubscriberCount?: number;
   isPinned: boolean;
   isLocked: boolean;
   isSolved: boolean;
@@ -48,6 +52,8 @@ export function ThreadActions({
   initialCategoryId = '',
   categories = [],
   initialBookmarked,
+  initialSubscribed = false,
+  initialSubscriberCount = 0,
   isPinned,
   isLocked,
   isSolved,
@@ -57,6 +63,8 @@ export function ThreadActions({
 }: ThreadActionsProps) {
   const router = useRouter();
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
+  const [subscribed, setSubscribed] = useState(initialSubscribed);
+  const [subscriberCount, setSubscriberCount] = useState(initialSubscriberCount);
   const [pinned, setPinned] = useState(isPinned);
   const [locked, setLocked] = useState(isLocked);
   const [solved, setSolved] = useState(isSolved);
@@ -84,6 +92,39 @@ export function ThreadActions({
       }
     }
   }, [canSolveOrDelete]);
+
+  const toggleSubscription = async () => {
+    if (!isLoggedIn) {
+      router.push('/giris');
+      return;
+    }
+    const prevSub = subscribed;
+    const prevCount = subscriberCount;
+    setSubscribed(!prevSub);
+    setSubscriberCount(Math.max(0, prevCount + (prevSub ? -1 : 1)));
+    try {
+      const res = await fetch('/api/subscriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ threadId }),
+      });
+      if (!res.ok) {
+        setSubscribed(prevSub);
+        setSubscriberCount(prevCount);
+      } else {
+        const data = await res.json().catch(() => null);
+        if (data && typeof data.subscribed === 'boolean') {
+          setSubscribed(data.subscribed);
+        }
+        if (data && typeof data.count === 'number') {
+          setSubscriberCount(data.count);
+        }
+      }
+    } catch {
+      setSubscribed(prevSub);
+      setSubscriberCount(prevCount);
+    }
+  };
 
   const toggleBookmark = async () => {
     if (!isLoggedIn) {
@@ -202,6 +243,33 @@ export function ThreadActions({
         >
           <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-current' : ''}`} />
           {bookmarked ? 'Kaydedildi' : 'Kaydet'}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleSubscription}
+          title={
+            subscribed
+              ? 'Yeni yanıt ve çözüm bildirimlerini kapat'
+              : 'Bu konuya yeni yanıt veya çözüm geldiğinde bildirim al'
+          }
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+            subscribed
+              ? 'bg-[#10B981]/15 border-[#10B981]/45 text-[#10B981]'
+              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#10B981] hover:border-[#10B981]/40'
+          }`}
+        >
+          {subscribed ? (
+            <BellRing className="w-3.5 h-3.5" />
+          ) : (
+            <Bell className="w-3.5 h-3.5" />
+          )}
+          {subscribed ? 'Takiptesin' : 'Takip Et'}
+          {subscriberCount > 0 && (
+            <span className="text-[10px] opacity-80 tabular-nums">
+              ({subscriberCount})
+            </span>
+          )}
         </button>
 
         <button

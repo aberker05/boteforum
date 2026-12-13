@@ -7,6 +7,7 @@ import { slugify } from '@/lib/utils';
 import { checkContentModeration } from '@/lib/moderation';
 import { createPollForThread } from '@/lib/polls';
 import { createNotification, extractMentions } from '@/lib/notifications';
+import { getActiveUserMute } from '@/lib/moderationLog';
 import { isSafeVideoUrl, formatVideoMarkdown } from '@/lib/videoUtils';
 import {
   checkActionCooldown,
@@ -213,6 +214,18 @@ export async function POST(request: Request) {
       );
     }
 
+    if (user.role !== 'ADMIN') {
+      const activeMute = await getActiveUserMute(user.id);
+      if (activeMute.muted) {
+        return NextResponse.json(
+          {
+            error: `Hesabınız ${activeMute.remainingLabel} boyunca yazma kısıtlamasındadır.${activeMute.reason ? ` Sebep: ${activeMute.reason}` : ''}`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     if (categoryId === 'OTHER') {
       if (!customTopic || !String(customTopic).trim()) {
         return NextResponse.json(
@@ -354,7 +367,11 @@ export async function POST(request: Request) {
       poll.question.trim() &&
       Array.isArray(poll.options)
     ) {
-      await createPollForThread(thread.id, poll.question, poll.options);
+      await createPollForThread(thread.id, poll.question, poll.options, {
+        durationHours:
+          typeof poll.durationHours === 'number' ? poll.durationHours : undefined,
+        allowMultiple: Boolean(poll.allowMultiple),
+      });
     }
 
     // Puan artırma ve @etiket bildirimlerini yanıtı geciktirmeden serverless-güvenli after() ile arka planda yürüt

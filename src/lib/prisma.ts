@@ -25,7 +25,10 @@ export type RlsProtectedTable =
   | 'PasswordReset'
   | 'SiteSettings'
   | 'SupportTicket'
-  | 'RateLimitBucket';
+  | 'RateLimitBucket'
+  | 'ThreadSubscription'
+  | 'ModerationLog'
+  | 'UserMute';
 
 export function isPostgresDatabase(): boolean {
   const url = (process.env.DATABASE_URL || '').trim().toLowerCase();
@@ -92,6 +95,20 @@ export async function enablePostgresRls(table: RlsProtectedTable): Promise<void>
     case 'RateLimitBucket':
       await prisma.$executeRaw`ALTER TABLE "RateLimitBucket" ENABLE ROW LEVEL SECURITY`.catch(() => {});
       await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_rate_limit_reset" ON "RateLimitBucket"("resetAt")`.catch(() => {});
+      break;
+    case 'ThreadSubscription':
+      await prisma.$executeRaw`ALTER TABLE "ThreadSubscription" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_thread_sub_thread" ON "ThreadSubscription"("threadId")`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_thread_sub_user" ON "ThreadSubscription"("userId", "createdAt" DESC)`.catch(() => {});
+      break;
+    case 'ModerationLog':
+      await prisma.$executeRaw`ALTER TABLE "ModerationLog" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_modlog_created" ON "ModerationLog"("createdAt" DESC)`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_modlog_actor" ON "ModerationLog"("actorId")`.catch(() => {});
+      break;
+    case 'UserMute':
+      await prisma.$executeRaw`ALTER TABLE "UserMute" ENABLE ROW LEVEL SECURITY`.catch(() => {});
+      await prisma.$executeRaw`CREATE INDEX IF NOT EXISTS "idx_usermute_until" ON "UserMute"("mutedUntil")`.catch(() => {});
       break;
   }
 }

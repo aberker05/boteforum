@@ -2,6 +2,8 @@ import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { createNotification } from '@/lib/notifications';
+import { isEmailConfigured, sendActivityNotificationEmail } from '@/lib/email';
+import { getSiteBaseUrl, getSiteSettings } from '@/lib/siteSettings';
 import {
   checkActionCooldown,
   validateContentLength,
@@ -242,6 +244,39 @@ export async function PATCH(request: Request) {
             : `"${shortSub}" başlıklı talebinizi çözüldü olarak işaretledi.`,
           link: '/destek',
         }).catch(() => {});
+
+        if (isEmailConfigured()) {
+          try {
+            const [ticketOwner, settings] = await Promise.all([
+              prisma.user.findUnique({
+                where: { id: updated.userId },
+                select: { email: true, displayName: true },
+              }),
+              getSiteSettings(),
+            ]);
+            if (ticketOwner?.email) {
+              const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+              const baseUrl = getSiteBaseUrl();
+              await sendActivityNotificationEmail({
+                to: ticketOwner.email,
+                displayName: ticketOwner.displayName,
+                siteName: fullName,
+                badgeText: 'DESTEK MERKEZİ',
+                title: adminReply
+                  ? 'Destek Talebiniz Yanıtlandı'
+                  : 'Destek Talebiniz Çözüldü',
+                bodyText: adminReply
+                  ? `"${updated.subject}" başlıklı destek talebinize yönetici (@${user.username}) tarafından yanıt verildi:`
+                  : `"${updated.subject}" başlıklı destek talebiniz yönetici tarafından çözüldü olarak işaretlendi.`,
+                highlightBox: adminReply ? String(adminReply).trim() : undefined,
+                actionLabel: 'Destek Merkezini Aç',
+                actionUrl: `${baseUrl}/destek`,
+              });
+            }
+          } catch {
+            // E-posta hatası bildirim akışını kesmez
+          }
+        }
       });
     }
 

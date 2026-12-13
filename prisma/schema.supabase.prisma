@@ -157,10 +157,13 @@ model TechNewsComment {
 }
 
 model ThreadPoll {
-  id        String @id
-  threadId  String @unique
-  question  String
-  createdAt String
+  id            String  @id
+  threadId      String  @unique
+  question      String
+  expiresAt     String?
+  allowMultiple Int     @default(0)
+  isClosed      Int     @default(0)
+  createdAt     String
 }
 
 model ThreadPollOption {
@@ -173,11 +176,12 @@ model ThreadPollOption {
 }
 
 model ThreadPollVote {
-  id        String @id
-  pollId    String
-  optionId  String
-  userId    String
-  createdAt String
+  id                String  @id
+  pollId            String
+  optionId          String
+  selectedOptionIds String?
+  userId            String
+  createdAt         String
 
   @@unique([pollId, userId])
   @@index([optionId])
@@ -253,6 +257,43 @@ model RateLimitBucket {
   lockedUntil BigInt?
 
   @@index([resetAt])
+}
+
+model ThreadSubscription {
+  id        String @id
+  userId    String
+  threadId  String
+  createdAt String
+
+  @@unique([userId, threadId])
+  @@index([threadId])
+  @@index([userId, createdAt])
+}
+
+model ModerationLog {
+  id            String @id
+  actorId       String
+  actorUsername String
+  action        String
+  targetType    String
+  targetId      String
+  targetSummary String
+  reason        String @default("")
+  createdAt     String
+
+  @@index([createdAt])
+  @@index([actorId])
+}
+
+model UserMute {
+  userId          String @id
+  mutedUntil      BigInt
+  reason          String @default("")
+  mutedById       String
+  mutedByUsername String
+  createdAt       String
+
+  @@index([mutedUntil])
 }
 
 model SiteSettings {

@@ -12,6 +12,10 @@ import {
   verifyRequestOrigin,
 } from '@/lib/security';
 import { createNotification, extractMentions } from '@/lib/notifications';
+import { getThreadSubscriberIds } from '@/lib/subscriptions';
+import { getActiveUserMute, recordModerationLog } from '@/lib/moderationLog';
+import { isEmailConfigured, sendActivityNotificationEmail } from '@/lib/email';
+import { getSiteBaseUrl, getSiteSettings } from '@/lib/siteSettings';
 
 const COMMENT_AUTHOR_SELECT = {
   id: true,
@@ -178,6 +182,18 @@ export async function POST(request: Request) {
       );
     }
 
+    if (user.role !== 'ADMIN') {
+      const activeMute = await getActiveUserMute(user.id);
+      if (activeMute.muted) {
+        return NextResponse.json(
+          {
+            error: `Hesabınız ${activeMute.remainingLabel} boyunca yazma kısıtlamasındadır.${activeMute.reason ? ` Sebep: ${activeMute.reason}` : ''}`,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await request.json();
     const { threadId, content, parentId } = body;
 
@@ -326,9 +342,26 @@ export async function POST(request: Request) {
                 actorDisplayName: user.displayName,
                 actorAvatarColor: user.avatarColor,
                 message: `"${shortTitle}" konusundaki bir yorumda sizden bahsetti (@${user.username}).`,
-                link: `/konu/${thread.slug}#yorumlar`,
+                link: `/konu/${thread.slug}#yorum-${comment.id}`,
               });
             }
+          }
+        }
+
+        // 4. Konuyu takip eden abonelere yeni yanıt bildirimi gönder
+        const subscriberIds = await getThreadSubscriberIds(threadId);
+        for (const subUserId of subscriberIds) {
+          if (!notifiedUserIds.has(subUserId)) {
+            notifiedUserIds.add(subUserId);
+            await createNotification({
+              userId: subUserId,
+              type: 'COMMENT',
+              actorUsername: user.username,
+              actorDisplayName: user.displayName,
+              actorAvatarColor: user.avatarColor,
+              message: `takip ettiğiniz "${shortTitle}" konusuna yeni yanıt yazdı.`,
+              link: `/konu/${thread.slug}#yorum-${comment.id}`,
+            });
           }
         }
       } catch (bgErr) {
@@ -468,26 +501,76 @@ export async function PATCH(request: Request) {
         data: { isSolved: newStatus, updatedAt: comment.thread.updatedAt },
       });
 
-      if (newStatus && comment.authorId !== comment.thread.authorId) {
-        await prisma.user.update({
-          where: { id: comment.authorId },
-          data: { reputation: { increment: 25 } },
-        });
-        invalidateUserCache(comment.authorId);
-
+      if (newStatus) {
         const shortTitle =
           comment.thread.title.length > 48
             ? `${comment.thread.title.slice(0, 48)}...`
             : comment.thread.title;
 
-        await createNotification({
-          userId: comment.authorId,
-          type: 'SOLUTION',
-          actorUsername: user.username,
-          actorDisplayName: user.displayName,
-          actorAvatarColor: user.avatarColor,
-          message: `"${shortTitle}" konusundaki yanıtınızı çözüm olarak kabul etti! (+25 puan)`,
-          link: `/konu/${comment.thread.slug}#yorumlar`,
+        if (comment.authorId !== comment.thread.authorId) {
+          await prisma.user.update({
+            where: { id: comment.authorId },
+            data: { reputation: { increment: 25 } },
+          });
+          invalidateUserCache(comment.authorId);
+
+          await createNotification({
+            userId: comment.authorId,
+            type: 'SOLUTION',
+            actorUsername: user.username,
+            actorDisplayName: user.displayName,
+            actorAvatarColor: user.avatarColor,
+            message: `"${shortTitle}" konusundaki yanıtınızı çözüm olarak kabul etti! (+25 puan)`,
+            link: `/konu/${comment.thread.slug}#yorum-${comment.id}`,
+          });
+        }
+
+        // Konu takipçilerine çözüm bildirimi + çözüm yazarına isteğe bağlı e-posta bildirimi
+        after(async () => {
+          try {
+            const subscriberIds = await getThreadSubscriberIds(comment.threadId);
+            const skipIds = new Set<string>([user.id, comment.authorId]);
+            for (const subId of subscriberIds) {
+              if (!skipIds.has(subId)) {
+                skipIds.add(subId);
+                await createNotification({
+                  userId: subId,
+                  type: 'SOLUTION',
+                  actorUsername: user.username,
+                  actorDisplayName: user.displayName,
+                  actorAvatarColor: user.avatarColor,
+                  message: `takip ettiğiniz "${shortTitle}" konusunda bir yanıtı çözüm olarak işaretledi.`,
+                  link: `/konu/${comment.thread.slug}#yorum-${comment.id}`,
+                }).catch(() => {});
+              }
+            }
+
+            if (isEmailConfigured() && comment.authorId !== comment.thread.authorId) {
+              const [solutionAuthor, settings] = await Promise.all([
+                prisma.user.findUnique({
+                  where: { id: comment.authorId },
+                  select: { email: true, displayName: true },
+                }),
+                getSiteSettings(),
+              ]);
+              if (solutionAuthor?.email) {
+                const fullName = `${settings.siteNamePrimary}${settings.siteNameAccent}`;
+                const baseUrl = getSiteBaseUrl();
+                await sendActivityNotificationEmail({
+                  to: solutionAuthor.email,
+                  displayName: solutionAuthor.displayName,
+                  siteName: fullName,
+                  badgeText: 'ÇÖZÜM KABUL EDİLDİ (+25p)',
+                  title: 'Yanıtınız Çözüm Olarak Seçildi!',
+                  bodyText: `"${comment.thread.title}" başlıklı konudaki yanıtınız @${user.username} tarafından çözüm olarak kabul edildi ve hesabınıza +25 itibar puanı eklendi.`,
+                  actionLabel: 'Çözümü Görüntüle',
+                  actionUrl: `${baseUrl}/konu/${comment.thread.slug}#yorum-${comment.id}`,
+                });
+              }
+            }
+          } catch {
+            // Arka plan bildirim hatası ana yanıtı etkilemez
+          }
         });
       }
 
@@ -531,6 +614,19 @@ export async function DELETE(request: Request) {
 
     await prisma.comment.delete({ where: { id: commentId } });
     invalidateHomeCache();
+
+    if (isModerator && comment.authorId !== user.id) {
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'COMMENT_DELETE',
+          targetType: 'COMMENT',
+          targetId: comment.id,
+          targetSummary: comment.content.slice(0, 120),
+        });
+      });
+    }
 
     // Silinen yorum kabul edilmiş çözüm ise konunun "Çözüldü" durumunu senkronize et
     if (comment.isAccepted) {

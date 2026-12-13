@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { checkContentModeration } from '@/lib/moderation';
 import { createNotification, extractMentions } from '@/lib/notifications';
+import { getActiveUserMute } from '@/lib/moderationLog';
 import {
   checkActionCooldown,
   validateMarkdownContent,
@@ -28,6 +29,18 @@ export async function POST(request: Request) {
         { error: 'Yorum yapmak için giriş yapmalısınız.' },
         { status: 401 }
       );
+    }
+
+    if (user.role !== 'ADMIN') {
+      const activeMute = await getActiveUserMute(user.id);
+      if (activeMute.muted) {
+        return NextResponse.json(
+          {
+            error: `Hesabınız ${activeMute.remainingLabel} boyunca yazma kısıtlamasındadır.${activeMute.reason ? ` Sebep: ${activeMute.reason}` : ''}`,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const body = await request.json();

@@ -489,6 +489,12 @@ export async function DELETE(request: Request) {
       prisma.$executeRaw`DELETE FROM "ContentReport" WHERE "reporterId" = ${user.id}`.catch(
         () => {}
       ),
+      prisma.$executeRaw`DELETE FROM "ThreadSubscription" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
+      prisma.$executeRaw`DELETE FROM "UserMute" WHERE "userId" = ${user.id}`.catch(
+        () => {}
+      ),
     ]);
 
     await prisma.user.delete({ where: { id: user.id } });

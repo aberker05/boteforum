@@ -25,6 +25,7 @@ import {
   createNotification,
   deleteNotificationsByThreadSlug,
 } from '@/lib/notifications';
+import { recordModerationLog } from '@/lib/moderationLog';
 
 export async function GET() {
   try {
@@ -219,6 +220,16 @@ export async function PATCH(request: Request) {
 
     if (action === 'dismiss') {
       await updateReportStatus(reportId, 'DISMISSED');
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'REPORT_STATUS',
+          targetType: 'REPORT',
+          targetId: reportId,
+          targetSummary: `Rapor reddedildi: ${report.targetSummary}`,
+        });
+      });
       return NextResponse.json({ success: true });
     }
 
@@ -273,6 +284,17 @@ export async function PATCH(request: Request) {
       }
       await updateReportStatus(reportId, 'RESOLVED');
       invalidateHomeCache();
+      after(async () => {
+        await recordModerationLog({
+          actorId: user.id,
+          actorUsername: user.username,
+          action: 'REPORT_STATUS',
+          targetType: 'REPORT',
+          targetId: reportId,
+          targetSummary: `İçerik silindi ve rapor çözüldü: ${report.targetSummary}`,
+          reason: report.reason,
+        });
+      });
       return NextResponse.json({ success: true });
     }
 

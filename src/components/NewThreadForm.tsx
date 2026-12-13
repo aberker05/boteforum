@@ -15,6 +15,9 @@ import {
   CheckCircle2,
   RotateCcw,
   Film,
+  Search,
+  ExternalLink,
+  Clock,
 } from 'lucide-react';
 import { MarkdownEditor } from './MarkdownEditor';
 import { CategoryIcon } from './CategoryIcon';
@@ -56,6 +59,20 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
   const [hasPoll, setHasPoll] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
+  const [pollDurationHours, setPollDurationHours] = useState<number>(0);
+  const [pollAllowMultiple, setPollAllowMultiple] = useState<boolean>(false);
+  const [similarThreads, setSimilarThreads] = useState<
+    Array<{
+      id: string;
+      title: string;
+      slug: string;
+      isSolved: boolean;
+      commentCount: number;
+      categoryName: string;
+      categoryColor: string;
+    }>
+  >([]);
+  const [searchingSimilar, setSearchingSimilar] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
   const [videoUrl, setVideoUrl] = useState('');
   const [videoTitle, setVideoTitle] = useState('');
@@ -91,6 +108,12 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               cleanedOptions.push('');
             }
             setPollOptions(cleanedOptions);
+          }
+          if (typeof parsed.pollDurationHours === 'number') {
+            setPollDurationHours(parsed.pollDurationHours);
+          }
+          if (typeof parsed.pollAllowMultiple === 'boolean') {
+            setPollAllowMultiple(parsed.pollAllowMultiple);
           }
           if (typeof parsed.hasVideo === 'boolean') setHasVideo(parsed.hasVideo);
           if (typeof parsed.videoUrl === 'string') setVideoUrl(parsed.videoUrl);
@@ -184,6 +207,8 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
             hasPoll,
             pollQuestion,
             pollOptions,
+            pollDurationHours,
+            pollAllowMultiple,
             hasVideo,
             videoUrl,
             videoTitle,
@@ -207,6 +232,8 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
     hasPoll,
     pollQuestion,
     pollOptions,
+    pollDurationHours,
+    pollAllowMultiple,
     hasVideo,
     videoUrl,
     videoTitle,
@@ -222,6 +249,8 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
     setHasPoll(false);
     setPollQuestion('');
     setPollOptions(['', '']);
+    setPollDurationHours(0);
+    setPollAllowMultiple(false);
     setHasVideo(false);
     setVideoUrl('');
     setVideoTitle('');
@@ -233,6 +262,59 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
       // yoksay
     }
   };
+
+  // Başlık yazıldıkça tekrar konu açılmasını önlemek için benzer mevcut tartışmaları öner
+  useEffect(() => {
+    const cleanQuery = title.trim();
+    if (cleanQuery.length < 6) {
+      setSimilarThreads([]);
+      setSearchingSimilar(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearchingSimilar(true);
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(cleanQuery)}&mode=feed&take=4`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        const matches = Array.isArray(data?.feedThreads)
+          ? data.feedThreads.slice(0, 4).map(
+              (t: {
+                id: string;
+                title: string;
+                slug: string;
+                isSolved?: boolean;
+                commentCount?: number;
+                category?: { name?: string; color?: string };
+              }) => ({
+                id: t.id,
+                title: t.title,
+                slug: t.slug,
+                isSolved: Boolean(t.isSolved),
+                commentCount: Number(t.commentCount || 0),
+                categoryName: t.category?.name || 'Genel',
+                categoryColor: t.category?.color || '#10B981',
+              })
+            )
+          : [];
+        setSimilarThreads(matches);
+      } catch {
+        // İptal edilen ara arama sessizce geçilir
+      } finally {
+        setSearchingSimilar(false);
+      }
+    }, 420);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [title]);
 
   const isOtherSelected = categoryId === 'OTHER';
   const selectedCategoryObj = standardCategories.find(
@@ -310,6 +392,8 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
             ? {
                 question: pollQuestion.trim(),
                 options: pollOptions.map((o) => o.trim()).filter(Boolean),
+                durationHours: pollDurationHours > 0 ? pollDurationHours : undefined,
+                allowMultiple: pollAllowMultiple,
               }
             : undefined,
         }),
@@ -506,6 +590,52 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
               placeholder="Örn: Next.js 15'te Server Actions ile form doğrulama nasıl yapılır?"
               className="w-full px-3.5 py-2.5 rounded-md text-sm bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
             />
+
+            {(searchingSimilar || similarThreads.length > 0) && (
+              <div className="mt-2.5 rounded-md border border-[#232730] bg-[#0D0F12] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8B949E]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#F59E0B]">
+                    <Search className="w-3.5 h-3.5" />
+                    Benzer mevcut tartışmalar (sorunuz daha önce çözülmüş olabilir):
+                  </span>
+                  {searchingSimilar && (
+                    <span className="text-[10px] text-[#10B981]">taranıyor...</span>
+                  )}
+                </div>
+                {similarThreads.length > 0 && (
+                  <div className="space-y-1.5">
+                    {similarThreads.map((st) => (
+                      <a
+                        key={st.id}
+                        href={`/konu/${st.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border border-[#232730] bg-[#15181E] hover:border-[#10B981]/50 transition-colors group"
+                      >
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: st.categoryColor }}
+                          />
+                          <span className="text-xs font-semibold text-[#E6EDF3] group-hover:text-[#10B981] truncate">
+                            {st.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 text-[10px] font-mono text-[#8B949E]">
+                          {st.isSolved && (
+                            <span className="px-1.5 py-0.5 rounded-xs bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 font-semibold">
+                              ÇÖZÜLDÜ
+                            </span>
+                          )}
+                          <span>{st.commentCount} yanıt</span>
+                          <ExternalLink className="w-3 h-3 text-[#8B949E] group-hover:text-[#10B981]" />
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Etiketler */}
@@ -683,6 +813,40 @@ export function NewThreadForm({ categories }: { categories: CategoryOption[] }) 
                     Yeni Seçenek Ekle ({pollOptions.length}/6)
                   </button>
                 )}
+
+                <div className="pt-2 border-t border-[#232730] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono font-semibold text-[#8B949E] mb-1.5 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#10B981]" />
+                      Anket Bitiş Süresi
+                    </label>
+                    <select
+                      value={pollDurationHours}
+                      onChange={(e) => setPollDurationHours(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-md text-xs font-mono bg-[#15181E] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
+                    >
+                      <option value={0}>Süresiz (Açık Kalır)</option>
+                      <option value={24}>24 Saat (1 Gün)</option>
+                      <option value={72}>72 Saat (3 Gün)</option>
+                      <option value={168}>7 Gün (1 Hafta)</option>
+                      <option value={720}>30 Gün (1 Ay)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-end">
+                    <label className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md border border-[#232730] bg-[#15181E] cursor-pointer hover:border-[#10B981]/50 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={pollAllowMultiple}
+                        onChange={(e) => setPollAllowMultiple(e.target.checked)}
+                        className="accent-[#10B981] w-4 h-4 rounded"
+                      />
+                      <span className="text-xs font-mono font-semibold text-[#E6EDF3]">
+                        Çoklu seçime izin ver
+                      </span>
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
           </div>

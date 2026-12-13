@@ -24,6 +24,9 @@ import {
   RotateCcw,
   Ban,
   UserCheck,
+  Clock,
+  ScrollText,
+  VolumeX,
 } from 'lucide-react';
 import {
   CategoryIcon,
@@ -48,6 +51,10 @@ import type {
   TechNewsItem,
   AdminTechNewsCommentItem,
 } from '@/lib/techNews';
+import type {
+  ModerationLogItem,
+  ActiveMutedUserRecord,
+} from '@/lib/moderationLog';
 import { formatRelativeTime } from '@/lib/utils';
 
 const ICONS = CATEGORY_ICON_OPTIONS.map((i) => i.name);
@@ -100,6 +107,8 @@ interface AdminDashboardProps {
   techNewsComments?: AdminTechNewsCommentItem[];
   reports: ContentReportItem[];
   supportTickets?: SupportTicketItem[];
+  initialModerationLogs?: ModerationLogItem[];
+  initialActiveMutes?: ActiveMutedUserRecord[];
   initialSiteSettings?: SiteSettings;
 }
 
@@ -115,12 +124,14 @@ export function AdminDashboard({
   techNewsComments = [],
   reports: initialReports,
   supportTickets: initialSupportTickets = [],
+  initialModerationLogs = [],
+  initialActiveMutes = [],
   initialSiteSettings = DEFAULT_SITE_SETTINGS,
 }: AdminDashboardProps) {
   const router = useRouter();
   const isAdmin = viewerRole === 'ADMIN';
   const [activeTab, setActiveTab] = useState<
-    'branding' | 'content' | 'users' | 'categories' | 'reports' | 'support'
+    'branding' | 'content' | 'users' | 'categories' | 'reports' | 'support' | 'logs'
   >('content');
 
   useEffect(() => {
@@ -131,12 +142,20 @@ export function AdminDashboard({
       setActiveTab('reports');
     } else if (tab === 'destek' && isAdmin) {
       setActiveTab('support');
+    } else if (tab === 'denetim') {
+      setActiveTab('logs');
     }
   }, [isAdmin]);
   const [users, setUsers] = useState<AdminUserItem[]>(initialUsers);
   const [categories, setCategories] = useState<AdminCategoryItem[]>(initialCategories);
   const [reports, setReports] = useState<ContentReportItem[]>(initialReports);
   const [tickets, setTickets] = useState<SupportTicketItem[]>(initialSupportTickets);
+  const [modLogs, setModLogs] = useState<ModerationLogItem[]>(initialModerationLogs);
+  const [activeMutes, setActiveMutes] = useState<ActiveMutedUserRecord[]>(initialActiveMutes);
+  const [muteUsername, setMuteUsername] = useState('');
+  const [muteDurationHours, setMuteDurationHours] = useState<number>(24);
+  const [muteReason, setMuteReason] = useState('');
+  const [mutingSubmitting, setMutingSubmitting] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const pendingReportsCount = reports.filter((r) => r.status === 'PENDING').length;
   const openTicketsCount = tickets.filter((t) => t.status === 'OPEN').length;
@@ -538,6 +557,68 @@ export function AdminDashboard({
     }
   };
 
+  const handleMuteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTarget = muteUsername.trim().replace(/^@/, '');
+    if (!cleanTarget) {
+      setError('Susturulacak kullanıcı adını (@kullanici_adi) girin.');
+      return;
+    }
+    setError('');
+    setSuccessMsg('');
+    setMutingSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'mute',
+          username: cleanTarget,
+          durationHours: muteDurationHours,
+          reason: muteReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Susturma işlemi başarısız.');
+      } else {
+        if (Array.isArray(data.logs)) setModLogs(data.logs);
+        if (Array.isArray(data.activeMutes)) setActiveMutes(data.activeMutes);
+        setMuteUsername('');
+        setMuteReason('');
+        setSuccessMsg(
+          `@${cleanTarget} kullanıcısına ${muteDurationHours} saat süreli yazma kısıtlaması uygulandı.`
+        );
+      }
+    } catch {
+      setError('Bağlantı hatası oluştu.');
+    } finally {
+      setMutingSubmitting(false);
+    }
+  };
+
+  const handleUnmuteUser = async (userId: string, username: string) => {
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'unmute', userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Susturma kaldırılamadı.');
+      } else {
+        if (Array.isArray(data.logs)) setModLogs(data.logs);
+        if (Array.isArray(data.activeMutes)) setActiveMutes(data.activeMutes);
+        setSuccessMsg(`@${username} kullanıcısının yazma kısıtlaması kaldırıldı.`);
+      }
+    } catch {
+      setError('Bağlantı hatası oluştu.');
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Üst Başlık */}
@@ -640,8 +721,8 @@ export function AdminDashboard({
       <div
         className={`rounded-md border border-[#232730] bg-[#15181E] p-1.5 grid gap-1.5 ${
           isAdmin
-            ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
-            : 'grid-cols-2'
+            ? 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
+            : 'grid-cols-1 sm:grid-cols-3'
         }`}
       >
         <button
@@ -788,6 +869,32 @@ export function AdminDashboard({
             </span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('logs')}
+          className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer min-w-0 ${
+            activeTab === 'logs'
+              ? 'bg-[#10B981] text-[#0D0F12] border-[#10B981]'
+              : 'bg-[#0D0F12] border-[#232730] text-[#8B949E] hover:text-[#E6EDF3] hover:border-[#10B981]/40'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <ScrollText className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Denetim &amp; Susturma</span>
+          </span>
+          <span
+            className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 tabular-nums ${
+              activeMutes.length > 0
+                ? 'bg-[#F59E0B] text-[#0D0F12]'
+                : activeTab === 'logs'
+                ? 'bg-[#0D0F12]/20 text-[#0D0F12]'
+                : 'bg-[#15181E] text-[#8B949E]'
+            }`}
+          >
+            {activeMutes.length > 0 ? `${activeMutes.length} Sust.` : modLogs.length}
+          </span>
+        </button>
       </div>
 
       {/* İÇERİK & YORUM YÖNETİMİ SEKMESİ */}
@@ -1987,6 +2094,179 @@ export function AdminDashboard({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* DENETİM KAYDI & SÜRELİ SUSTURMA (TIMEOUT) SEKMESİ */}
+      {activeTab === 'logs' && (
+        <div className="space-y-5">
+          {/* Hızlı Süreli Susturma (Timeout) Formu */}
+          <form
+            onSubmit={handleMuteSubmit}
+            className="rounded-md border border-[#232730] bg-[#15181E] p-4 sm:p-5 space-y-3.5"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] flex items-center justify-center shrink-0">
+                <VolumeX className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-[#E6EDF3]">
+                  Süreli Yazma Kısıtlaması (Timeout / Susturma)
+                </h2>
+                <p className="text-xs text-[#8B949E]">
+                  Üyeyi kalıcı yasaklamak yerine belirli bir süre konu açma, yorum yazma ve anket oylamasından kısıtlayın.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input
+                type="text"
+                required
+                value={muteUsername}
+                onChange={(e) => setMuteUsername(e.target.value)}
+                placeholder="@kullanici_adi"
+                className="sm:col-span-3 px-3 py-2 rounded-md text-xs font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+              />
+              <select
+                value={muteDurationHours}
+                onChange={(e) => setMuteDurationHours(Number(e.target.value))}
+                className="sm:col-span-3 px-3 py-2 rounded-md text-xs font-mono bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] focus:outline-none focus:border-[#10B981]"
+              >
+                <option value={1}>1 Saat Sustur</option>
+                <option value={6}>6 Saat Sustur</option>
+                <option value={24}>24 Saat (1 Gün)</option>
+                <option value={72}>72 Saat (3 Gün)</option>
+                <option value={168}>7 Gün (1 Hafta)</option>
+                <option value={720}>30 Gün (1 Ay)</option>
+              </select>
+              <input
+                type="text"
+                value={muteReason}
+                onChange={(e) => setMuteReason(e.target.value)}
+                placeholder="Sebep (ör. spam, üslup uyarısı...)"
+                className="sm:col-span-4 px-3 py-2 rounded-md text-xs bg-[#0D0F12] border border-[#232730] text-[#E6EDF3] placeholder-[#8B949E] focus:outline-none focus:border-[#10B981]"
+              />
+              <button
+                type="submit"
+                disabled={mutingSubmitting}
+                className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-mono font-semibold bg-[#F59E0B] hover:bg-[#D97706] text-[#0D0F12] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                {mutingSubmitting ? '...' : 'Sustur'}
+              </button>
+            </div>
+          </form>
+
+          {/* Aktif Susturulmuş Üyeler */}
+          <div className="rounded-md border border-[#232730] bg-[#15181E] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#F59E0B]" />
+                Aktif Susturulmuş Üyeler ({activeMutes.length})
+              </h3>
+            </div>
+
+            {activeMutes.length === 0 ? (
+              <p className="text-xs text-[#8B949E] py-3">
+                Şu anda aktif yazma kısıtlaması bulunan üye yok.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {activeMutes.map((m) => (
+                  <div
+                    key={m.userId}
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-md border border-[#232730] bg-[#0D0F12]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <UserAvatar
+                        name={m.displayName}
+                        avatar={m.avatarColor}
+                        className="w-8 h-8 rounded-md text-xs border border-[#232730] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Link
+                            href={`/kullanici/${m.username}`}
+                            className="font-bold text-[#E6EDF3] hover:text-[#10B981]"
+                          >
+                            {m.displayName}
+                          </Link>
+                          <span className="font-mono text-[#8B949E]">
+                            @{m.username}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-xs font-mono text-[10px] font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B]">
+                            {m.remainingLabel} kaldı
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#8B949E] mt-0.5">
+                          Uygulayan: @{m.mutedByUsername}
+                          {m.reason ? ` • Sebep: ${m.reason}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleUnmuteUser(m.userId, m.username)}
+                      className="px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-[#10B981]/15 border border-[#10B981]/35 text-[#10B981] hover:bg-[#10B981]/25 transition-colors cursor-pointer"
+                    >
+                      Kısıtlamayı Kaldır
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Kronolojik Moderasyon Denetim Kayıtları */}
+          <div className="rounded-md border border-[#232730] bg-[#15181E] p-4 sm:p-5 space-y-3">
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#E6EDF3] flex items-center gap-1.5">
+              <ScrollText className="w-3.5 h-3.5 text-[#10B981]" />
+              Moderasyon Denetim Kaydı (Son {modLogs.length} İşlem)
+            </h3>
+
+            {modLogs.length === 0 ? (
+              <p className="text-xs text-[#8B949E] py-6 text-center">
+                Henüz kaydedilmiş bir moderasyon işlemi bulunmuyor.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#232730] border border-[#232730] rounded-md bg-[#0D0F12]">
+                {modLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 font-mono">
+                        <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-bold bg-[#15181E] border border-[#232730] text-[#10B981]">
+                          {log.action}
+                        </span>
+                        <span className="text-[#E6EDF3] font-semibold">
+                          @{log.actorUsername}
+                        </span>
+                        <span className="text-[#8B949E]">•</span>
+                        <span className="text-[#8B949E] text-[11px]">
+                          {log.targetType}
+                        </span>
+                      </div>
+                      <p className="text-[#E6EDF3] break-words">
+                        {log.targetSummary}
+                      </p>
+                      {log.reason && (
+                        <p className="text-[11px] text-[#8B949E]">
+                          Sebep: {log.reason}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-mono text-[#8B949E] shrink-0">
+                      {formatRelativeTime(log.createdAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

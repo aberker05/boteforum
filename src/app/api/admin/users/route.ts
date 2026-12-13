@@ -1,10 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, invalidateUserCache } from '@/lib/auth';
 import { invalidateHomeCache } from '@/lib/homeCache';
 import { invalidateTechNewsCache } from '@/lib/techNews';
 import { validatePasswordStrength, verifyRequestOrigin } from '@/lib/security';
+import { recordModerationLog } from '@/lib/moderationLog';
 
 const VALID_ROLES = ['MEMBER', 'MODERATOR', 'ADMIN', 'BANNED'];
 const AVATAR_COLORS = [
@@ -157,6 +158,18 @@ export async function PATCH(request: Request) {
 
     invalidateUserCache(userId);
     invalidateHomeCache();
+    if (role) {
+      after(async () => {
+        await recordModerationLog({
+          actorId: currentUser.id,
+          actorUsername: currentUser.username,
+          action: role === 'BANNED' ? 'USER_BAN' : 'USER_ROLE',
+          targetType: 'USER',
+          targetId: updated.id,
+          targetSummary: `@${updated.username} -> ${role}`,
+        });
+      });
+    }
     return NextResponse.json({ user: updated });
   } catch (error) {
     console.error('Admin update user error:', error);
@@ -195,12 +208,29 @@ export async function DELETE(request: Request) {
       prisma.$executeRaw`DELETE FROM "Notification" WHERE "userId" = ${userId}`.catch(() => {}),
       prisma.$executeRaw`DELETE FROM "PasswordReset" WHERE "userId" = ${userId}`.catch(() => {}),
       prisma.$executeRaw`DELETE FROM "SupportTicket" WHERE "userId" = ${userId}`.catch(() => {}),
+      prisma.$executeRaw`DELETE FROM "ThreadSubscription" WHERE "userId" = ${userId}`.catch(() => {}),
+      prisma.$executeRaw`DELETE FROM "UserMute" WHERE "userId" = ${userId}`.catch(() => {}),
     ]);
+
+    const targetUserRow = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { username: true },
+    });
 
     await prisma.user.delete({ where: { id: userId } });
     invalidateUserCache(userId);
     invalidateHomeCache();
     invalidateTechNewsCache();
+    after(async () => {
+      await recordModerationLog({
+        actorId: currentUser.id,
+        actorUsername: currentUser.username,
+        action: 'USER_DELETE',
+        targetType: 'USER',
+        targetId: userId,
+        targetSummary: `@${targetUserRow?.username || userId} hesabı silindi`,
+      });
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Admin delete user error:', error);

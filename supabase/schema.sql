@@ -108,8 +108,15 @@ CREATE TABLE IF NOT EXISTS "ThreadPoll" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "threadId" TEXT NOT NULL UNIQUE,
   "question" TEXT NOT NULL,
+  "expiresAt" TEXT,
+  "allowMultiple" INTEGER NOT NULL DEFAULT 0,
+  "isClosed" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE "ThreadPoll" ADD COLUMN IF NOT EXISTS "expiresAt" TEXT;
+ALTER TABLE "ThreadPoll" ADD COLUMN IF NOT EXISTS "allowMultiple" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "ThreadPoll" ADD COLUMN IF NOT EXISTS "isClosed" INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS "ThreadPollOption" (
   "id" TEXT NOT NULL PRIMARY KEY,
@@ -122,10 +129,13 @@ CREATE TABLE IF NOT EXISTS "ThreadPollVote" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "pollId" TEXT NOT NULL,
   "optionId" TEXT NOT NULL,
+  "selectedOptionIds" TEXT,
   "userId" TEXT NOT NULL,
   "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE("pollId", "userId")
 );
+
+ALTER TABLE "ThreadPollVote" ADD COLUMN IF NOT EXISTS "selectedOptionIds" TEXT;
 
 CREATE TABLE IF NOT EXISTS "Notification" (
   "id" TEXT NOT NULL PRIMARY KEY,
@@ -258,6 +268,46 @@ CREATE TABLE IF NOT EXISTS "RateLimitBucket" (
 ALTER TABLE "RateLimitBucket" ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS "idx_rate_limit_reset" ON "RateLimitBucket"("resetAt");
 
+-- Konu Abonelikleri ("Takip Et")
+CREATE TABLE IF NOT EXISTS "ThreadSubscription" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "threadId" TEXT NOT NULL,
+  "createdAt" TEXT NOT NULL,
+  UNIQUE("userId", "threadId")
+);
+ALTER TABLE "ThreadSubscription" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "idx_thread_sub_thread" ON "ThreadSubscription"("threadId");
+CREATE INDEX IF NOT EXISTS "idx_thread_sub_user" ON "ThreadSubscription"("userId", "createdAt" DESC);
+
+-- Moderasyon Denetim Kaydı (Audit Log)
+CREATE TABLE IF NOT EXISTS "ModerationLog" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "actorId" TEXT NOT NULL,
+  "actorUsername" TEXT NOT NULL,
+  "action" TEXT NOT NULL,
+  "targetType" TEXT NOT NULL,
+  "targetId" TEXT NOT NULL,
+  "targetSummary" TEXT NOT NULL,
+  "reason" TEXT NOT NULL DEFAULT '',
+  "createdAt" TEXT NOT NULL
+);
+ALTER TABLE "ModerationLog" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "idx_modlog_created" ON "ModerationLog"("createdAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_modlog_actor" ON "ModerationLog"("actorId");
+
+-- Süreli Susturma (Timeout)
+CREATE TABLE IF NOT EXISTS "UserMute" (
+  "userId" TEXT NOT NULL PRIMARY KEY,
+  "mutedUntil" BIGINT NOT NULL,
+  "reason" TEXT NOT NULL DEFAULT '',
+  "mutedById" TEXT NOT NULL,
+  "mutedByUsername" TEXT NOT NULL,
+  "createdAt" TEXT NOT NULL
+);
+ALTER TABLE "UserMute" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "idx_usermute_until" ON "UserMute"("mutedUntil");
+
 -- ============================================================================
 -- YARDIMCI TABLOLARDA VERİTABANI SEVİYESİ FOREIGN KEY & CASCADE BÜTÜNLÜĞÜ
 -- Mevcut canlı kurulumlarda olası yetim kayıtları güvenle temizleyip
@@ -272,6 +322,9 @@ DELETE FROM "Notification" WHERE "userId" NOT IN (SELECT "id" FROM "User");
 DELETE FROM "ContentReport" WHERE "reporterId" NOT IN (SELECT "id" FROM "User");
 DELETE FROM "PasswordReset" WHERE "userId" NOT IN (SELECT "id" FROM "User");
 DELETE FROM "SupportTicket" WHERE "userId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "ThreadSubscription" WHERE "userId" NOT IN (SELECT "id" FROM "User") OR "threadId" NOT IN (SELECT "id" FROM "Thread");
+DELETE FROM "ModerationLog" WHERE "actorId" NOT IN (SELECT "id" FROM "User");
+DELETE FROM "UserMute" WHERE "userId" NOT IN (SELECT "id" FROM "User");
 
 DO $$
 BEGIN
@@ -310,6 +363,18 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_support_ticket_user') THEN
     ALTER TABLE "SupportTicket" ADD CONSTRAINT "fk_support_ticket_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_thread_sub_user') THEN
+    ALTER TABLE "ThreadSubscription" ADD CONSTRAINT "fk_thread_sub_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_thread_sub_thread') THEN
+    ALTER TABLE "ThreadSubscription" ADD CONSTRAINT "fk_thread_sub_thread" FOREIGN KEY ("threadId") REFERENCES "Thread"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_modlog_actor') THEN
+    ALTER TABLE "ModerationLog" ADD CONSTRAINT "fk_modlog_actor" FOREIGN KEY ("actorId") REFERENCES "User"("id") ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_usermute_user') THEN
+    ALTER TABLE "UserMute" ADD CONSTRAINT "fk_usermute_user" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE;
   END IF;
 END $$;
 

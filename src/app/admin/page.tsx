@@ -6,6 +6,10 @@ import { getAllReports } from '@/lib/reports';
 import { getAllSupportTickets } from '@/lib/support';
 import { getSiteSettings } from '@/lib/siteSettings';
 import {
+  getRecentModerationLogs,
+  getActiveMutedUsers,
+} from '@/lib/moderationLog';
+import {
   getAllTechNews,
   getAllTechNewsCommentsForAdmin,
 } from '@/lib/techNews';
@@ -29,6 +33,8 @@ export default async function AdminPage() {
     techNewsComments,
     reports,
     supportTickets,
+    moderationLogs,
+    activeMutes,
     siteSettings,
     totalUsersCount,
     totalThreadsCount,
@@ -112,6 +118,8 @@ export default async function AdminPage() {
     getAllTechNewsCommentsForAdmin(),
     getAllReports(),
     isAdmin ? getAllSupportTickets() : Promise.resolve([]),
+    getRecentModerationLogs(80),
+    getActiveMutedUsers(),
     getSiteSettings(),
     prisma.user.count(),
     prisma.thread.count(),
@@ -138,6 +146,8 @@ export default async function AdminPage() {
       techNewsComments={techNewsComments}
       reports={reports}
       supportTickets={supportTickets}
+      initialModerationLogs={moderationLogs}
+      initialActiveMutes={activeMutes}
       initialSiteSettings={siteSettings}
     />
   );
