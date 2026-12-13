@@ -19,7 +19,11 @@ export function getSupabaseStorageConfig(): {
   )
     .trim()
     .replace(/\/+$/, '');
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceRoleKey = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
   const bucket = (process.env.SUPABASE_STORAGE_BUCKET || 'forum-media')
     .trim()
     .replace(/[^a-zA-Z0-9_-]/g, '');
@@ -133,16 +137,21 @@ export async function uploadImageToSupabaseStorage(input: {
   const objectPath = `${input.scope}/${safeUserFolder}/${Date.now()}_${rand}.${input.detected.ext}`;
   const uploadUrl = `${cfg.url}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${objectPath}`;
 
+  const isModernSecretKey = cfg.serviceRoleKey.startsWith('sb_secret_');
+  const uploadHeaders: Record<string, string> = {
+    apikey: cfg.serviceRoleKey,
+    'Content-Type': input.detected.mime,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'x-upsert': 'false',
+  };
+  if (!isModernSecretKey) {
+    uploadHeaders.Authorization = `Bearer ${cfg.serviceRoleKey}`;
+  }
+
   try {
     const res = await fetch(uploadUrl, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
-        apikey: cfg.serviceRoleKey,
-        'Content-Type': input.detected.mime,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'x-upsert': 'false',
-      },
+      headers: uploadHeaders,
       body: new Uint8Array(input.buffer),
     });
 
